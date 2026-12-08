@@ -3,3 +3,6 @@ keys.env
 *.env
 node_modules/
 .DS_Store
+
+# Student data (personal data of real students must never reach git)
+data/lliuraments.json
