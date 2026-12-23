@@ -1,0 +1,382 @@
+/* Lliuraments — all styles live here. No style attributes, no styles from JS. */
+
+:root {
+  --color-bg: #f3f4f6;
+  --color-surface: #ffffff;
+  --color-border: #e5e7eb;
+  --color-text: #1f2937;
+  --color-text-muted: #6b7280;
+  --color-primary: #1d4ed8;
+  --color-focus: #1d4ed8;
+
+  --color-on-time-bg: #dcfce7;
+  --color-on-time-text: #166534;
+  --color-late-bg: #fef3c7;
+  --color-late-text: #92400e;
+  --color-pending-bg: #f3f4f6;
+  --color-pending-text: #4b5563;
+
+  --radius: 12px;
+  --radius-small: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+
+  --font-stack: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-stack);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+.page-header,
+main,
+.page-footer {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+
+.page-header {
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-2);
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+main {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+}
+
+.card h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.page-footer {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.page-footer p {
+  margin: 0;
+}
+
+/* Messages: loading, error, empty */
+
+.message {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-small);
+  background-color: var(--color-pending-bg);
+  color: var(--color-text-muted);
+}
+
+.message--error {
+  background-color: var(--color-late-bg);
+  color: var(--color-late-text);
+}
+
+/* Grid table */
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+caption {
+  caption-side: top;
+  text-align: left;
+  padding-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+thead th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* Practice header column: narrow, title on two lines, small text below */
+
+th.col-practice {
+  max-width: 200px;
+  white-space: normal;
+}
+
+.col-practice .practice-title {
+  display: block;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.col-practice .practice-meta {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* Student name column */
+
+th.row-student {
+  max-width: 280px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Keep the first column visible when the table scrolls horizontally */
+
+th.row-student,
+td.cell-student {
+  position: sticky;
+  left: 0;
+  background-color: var(--color-surface);
+}
+
+thead th.corner {
+  background-color: var(--color-surface);
+  z-index: 2;
+}
+
+tbody tr:hover td,
+tbody tr:hover th {
+  background-color: #f9fafb;
+}
+
+/* Status badges: text is always present, colour is never the only clue */
+
+.status {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status--on-time {
+  background-color: var(--color-on-time-bg);
+  color: var(--color-on-time-text);
+}
+
+.status--late {
+  background-color: var(--color-late-bg);
+  color: var(--color-late-text);
+}
+
+.status--pending {
+  background-color: var(--color-pending-bg);
+  color: var(--color-pending-text);
+}
+
+/* Cell buttons: read-only in this task, but keyboard reachable */
+
+button.cell-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+
+button.cell-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cell-date {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* Summary columns and footer */
+
+th.col-summary,
+td.col-summary {
+  text-align: center;
+  white-space: nowrap;
+}
+
+tfoot th,
+tfoot td {
+  border-bottom: none;
+  border-top: 2px solid var(--color-border);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+tfoot .rate {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* Mobile: below 700px the table becomes a card per student (CSS only) */
+
+@media (max-width: 699px) {
+  .card {
+    padding: var(--space-3);
+  }
+
+  .table-wrapper {
+    overflow-x: visible;
+  }
+
+  table,
+  tbody,
+  tr,
+  td,
+  th {
+    display: block;
+  }
+
+  caption {
+    display: block;
+  }
+
+  thead {
+    display: block;
+    margin-bottom: var(--space-3);
+  }
+
+  thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  thead th {
+    display: block;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    padding: var(--space-2);
+    max-width: none;
+    white-space: normal;
+  }
+
+  /* Hide the corner and summary header cells on mobile */
+  thead th.corner,
+  thead th.col-summary {
+    display: none;
+  }
+
+  tbody tr {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2);
+    background-color: var(--color-surface);
+  }
+
+  tbody tr:hover td,
+  tbody tr:hover th {
+    background-color: transparent;
+  }
+
+  th.row-student {
+    position: static;
+    max-width: none;
+    white-space: normal;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    border-bottom: none;
+    padding: var(--space-1) var(--space-2);
+    position: static;
+  }
+
+  td::before {
+    content: attr(data-label);
+    flex: 1 1 50%;
+    min-width: 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  td.col-summary {
+    text-align: right;
+  }
+
+  tfoot tr {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    padding: var(--space-2);
+    background-color: var(--color-surface);
+  }
+
+  tfoot th,
+  tfoot td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    border-top: none;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  tfoot th::before {
+    content: attr(data-label);
+    font-weight: 600;
+  }
+}

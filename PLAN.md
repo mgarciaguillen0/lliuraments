@@ -14,31 +14,25 @@ Three things drive the design:
 
 ```
 lliuraments/
-├── server.js                 Node http + fs only: static files + /api
-├── package.json              scripts only, zero dependencies
+├── server.js                 Node http + fs only: static files + /api; exports createServer(dataFile)
+├── package.json              scripts only, zero dependencies, "type": "module"
 ├── README.md                 how to run, how to test, API reference
 ├── .gitignore              ✓ exists — add data/lliuraments.json
-├── test/                   Node test-runner files (node:test + node:assert)
-│   ├── status.test.js
-│   ├── model.test.js
-│   ├── table.test.js
-│   ├── store.test.js
-│   └── api.test.js
+├── tests/                  Node test-runner files (node:test + node:assert)
+│   ├── lliuraments.test.mjs   pure logic in webs/lliuraments.js
+│   └── api.test.mjs           createServer on port 0 with a temporary copy of the data
 ├── data/
 │   └── lliuraments.json    the single data file (gitignored)
 └── webs/
     ├── index.html
     ├── styles.css
-    ├── app.js              thin browser layer: DOM listeners + fetch calls
-    └── lib/                pure logic — no DOM, no fetch, no Node APIs
-        ├── model.js
-        ├── status.js
-        └── table.js
+    ├── main.js             DOM code: listeners, fetch calls, rendering
+    └── lliuraments.js      pure logic — no DOM, no fetch, no Node APIs
 ```
 
-**Why `webs/lib/` and not `src/` + `tests/`:** the browser cannot import a file that lives outside the served root, and I refuse to duplicate logic into a second `tests/src` copy (that copy would drift from the real code and the tests would prove nothing). So the logic modules live in `webs/lib/`, are imported by `webs/app.js` over HTTP, and are imported directly by `test/*.test.js` from disk. One copy, two consumers.
+**Why `webs/lliuraments.js` and not `src/` + `tests/`:** the browser cannot import a file that lives outside the served root, and I refuse to duplicate logic into a second `tests/src` copy (that copy would drift from the real code and the tests would prove nothing). So the logic module lives in `webs/lliuraments.js`, is imported by `webs/main.js` over HTTP, and is imported directly by `tests/lliuraments.test.mjs` from disk. One copy, two consumers.
 
-**Module system:** `package.json` sets `"type": "module"`, so `server.js`, `test/*.test.js` and `webs/lib/*.js` are all ES modules. The browser loads them with `<script type="module">`, which means every import specifier must carry an explicit `./` prefix and `.js` extension (`./lib/status.js`) — that is the one rule that keeps the same file working in both runtimes.
+**Module system:** `package.json` sets `"type": "module"`, so `server.js`, `tests/*.test.mjs` and `webs/lliuraments.js` are all ES modules. The browser loads them with `<script type="module">`, which means every import specifier must carry an explicit `./` prefix and `.js` extension (`./lliuraments.js`) — that is the one rule that keeps the same file working in both runtimes.
 
 **Scripts:**
 
@@ -48,9 +42,9 @@ lliuraments/
 
 `npm start` also prints `http://localhost:3000` and calls `child_process.spawn("cmd", ["/c", "start", "", "http://localhost:3000"])` to open the browser (guarded by `process.platform === "win32"`).
 
-**Server responsibilities:** parse the URL, route `/api/*` to JSON handlers and everything else to static files, set `Content-Type` correctly (`text/javascript` for `.js` is what makes modules work), reject `..` in paths, and answer `404` for unknown paths.
+**Server responsibilities:** parse the URL, route `/api/*` to JSON handlers and everything else to static files from `webs/`, set `Content-Type` correctly (`text/javascript` for `.js` is what makes modules work), reject `..` in paths, reject bodies larger than 100 kB, and answer `404` for unknown paths. `server.js` exports `createServer(dataFile)`, which returns the server without listening; it listens only when run directly, on the `PORT` environment variable or port 3000, with `data/lliuraments.json`.
 
-**Store responsibilities** (`server.js`, ~50 lines): `readData()` reads and `JSON.parse`s `data/lliuraments.json`, creating `{practices:[],students:[],deliveries:[]}` if the file is missing; `writeData()` writes the whole file back. Writes are serialised through a one-slot `writeQueue` promise chain, so two requests landing in the same tick cannot interleave a read-modify-write and lose one of them.
+**Store responsibilities** (`server.js`): `readData()` reads and `JSON.parse`s the data file on every request, creating `{practices:[],students:[],deliveries:[]}` if the file is missing; `writeData()` writes the whole file back on every change, first to a temporary file and then renaming it, so no copy is kept in memory. Writes are serialised through a one-slot `writeQueue` promise chain, so two requests landing in the same tick cannot interleave a read-modify-write and lose one of them.
 
 ## 3. Data model
 
@@ -84,22 +78,21 @@ Single file `data/lliuraments.json`, three sibling arrays:
 - **Dates are compared as UTC midnights** (`Date.UTC` on the parsed Y/M/D), never `new Date(str)`. That kills the whole class of off-by-one timezone bugs.
 - **Status rule:** `date > dueDate` → `late`; `date <= dueDate` → `on-time`; no delivery → `pending`. A delivery whose `date` is *before* the due date is still `on-time` (early submission is normal), and a delivery whose `date` is *after* the due date is `late` even if the teacher marks it today — the grid shows reality, not bookkeeping.
 
-**API** (all JSON; `200`/`201` → `{ "data": … }`, `400` → `{ "error": "…" }`, `404` → `{ "error": "not found" }`):
+**API** (all JSON; every correct write responds with `200` and the full updated data; `400` → `{ "error": "…" }`, `404` → `{ "error": "not found" }`):
 
 | Method | Path | Behaviour |
 |---|---|---|
-| GET | `/api/health` | `{ status: "ok" }` — used to confirm the server is up |
-| GET | `/api/state` | `{ practices, students, deliveries }` — the whole snapshot, one round trip |
-| POST | `/api/students` | `{name, group}` → `201` `{data: student}` |
-| PUT | `/api/students/:id` | `{name, group}` → `{data: student}` |
-| DELETE | `/api/students/:id` | → `{data: {removed: true, removedDeliveries: n}}` |
-| POST | `/api/practices` | `{title, dueDate}` → `201` `{data: practice}` |
-| PUT | `/api/practices/:id` | `{title, dueDate}` → `{data: practice}` |
-| DELETE | `/api/practices/:id` | → `{data: {removed: true, removedDeliveries: n}}` |
-| PUT | `/api/deliveries/:studentId/:practiceId` | `{date}` → `{data: delivery}` — mark **and** correct a date |
-| DELETE | `/api/deliveries/:studentId/:practiceId` | → `{data: {removed: true}}` — the undo |
+| GET | `/api/data` | `{ practices, students, deliveries }` — the whole snapshot, one round trip; the page fetches it with `cache: "no-store"` |
+| POST | `/api/students` | `{name, group}` → `200` with the full updated data |
+| PUT | `/api/students/:id` | `{name, group}` → `200` with the full updated data |
+| DELETE | `/api/students/:id` | → `200` with the full updated data |
+| POST | `/api/practices` | `{title, dueDate}` → `200` with the full updated data |
+| PUT | `/api/practices/:id` | `{title, dueDate}` → `200` with the full updated data |
+| DELETE | `/api/practices/:id` | → `200` with the full updated data |
+| PUT | `/api/deliveries/:studentId/:practiceId` | `{date}` → `200` with the full updated data — mark **and** correct a date |
+| DELETE | `/api/deliveries/:studentId/:practiceId` | → `200` with the full updated data — the undo |
 
-Unknown path → `404`; malformed JSON body → `400`; id that does not exist → `404`.
+Unknown path → `404`; malformed JSON body → `400`; id that does not exist → `404`; bodies larger than 100 kB are rejected. Error bodies are always `{ "error": "message" }` and nothing changes on disk.
 
 **The client keeps a local copy of the snapshot** and recomputes the grid from it, so marking a cell repaints instantly and rolls back (with a visible error) if the request fails.
 
@@ -109,14 +102,13 @@ Unknown path → `404`; malformed JSON body → `400`; id that does not exist �
 
 **Automatic — `npm test`, nothing installed, no browser, no running server.**
 
-- **Unit** (`test/status.test.js`, `model.test.js`, `table.test.js`) — import `webs/lib/*.js` directly:
+- **Unit** (`tests/lliuraments.test.mjs`) — import `webs/lliuraments.js` directly:
   - `statusOf`: on-time, late, pending; the exact due-date boundary; a date one day past the due date; an invalid `date` string.
   - `daysLeft`: negative, zero ("due today"), positive, and identical results at UTC+12 and UTC−5 (the timezone regression guard).
   - `countFor` / `rateFor`: totals for a student, percentage and `pending` count for a practice, empty and full groups.
-  - `model.js`: `nextId` on an empty list and on a list with gaps; cascade delete removes the right deliveries; every validator's accept/reject pair.
-  - `table.js`: the view-model builder — a student with a late delivery is counted *once* in `late` and *not* in `onTime`; a practice with no deliveries yields `rate: 0`, not `NaN`.
-- **Store** (`test/store.test.js`) — `readData`/`writeData` against a temp file under `D:\Temp\opencode`, deleted afterwards: missing file, valid file, corrupt file, and two concurrent writes that must both survive.
-- **API** (`test/api.test.js`) — `createServer` on port `0`, real `fetch` against it, temp data file per run: happy path for each of the 10 routes, plus `400` on a malformed body, `404` on an unknown path and on a missing id, `404` on a `PUT` to an already-deleted delivery, cascade delete, and one test that asserts `GET /` and `/styles.css` come back `200` with the right `Content-Type` (that is what catches a broken `<script type="module">` before you ever open a browser).
+  - `nextId` on an empty list and on a list with gaps; cascade delete removes the right deliveries; every validator's accept/reject pair.
+  - the view-model builder — a student with a late delivery is counted *once* in `late` and *not* in `onTime`; a practice with no deliveries yields `rate: 0`, not `NaN`.
+- **API** (`tests/api.test.mjs`) — `createServer` on port `0` with a temporary copy of the data, real `fetch` against it, temp data file per run: happy path for each route, plus `400` on a malformed body, `404` on an unknown path and on a missing id, `404` on a `PUT` to an already-deleted delivery, cascade delete, bodies larger than 100 kB rejected, and one test that asserts `GET /` and `/styles.css` come back `200` with the right `Content-Type` (that is what catches a broken `<script type="module">` before you ever open a browser). No test may modify `data/lliuraments.json`.
 
 **Manual checklist** (run once, at the end, by hand):
 
@@ -137,3 +129,9 @@ Unknown path → `404`; malformed JSON body → `400`; id that does not exist �
 4. **Manage students** — The teacher adds a student (name + group), edits an existing one, and deletes one, and the grid gains, renames or loses that row immediately, with that student's deliveries removed from the totals.
 5. **Manage practices** — The teacher adds a practice (title + due date), edits an existing one, and deletes one, and the grid gains, renames or loses that column, with the per-student totals and per-practice percentages recomputed.
 6. **Polish it into a product** — The teacher can filter the grid by group, switch between a light and a dark theme, and work comfortably on a phone or with only the keyboard, with no layout breakage, no colour-only status and no unlabelled control.
+
+## Tasks
+
+1:[done] T01 · Server and read-only grid — tasks/T01-server-and-grid.md
+2:[ready] T02 · Mark and correct a delivery — tasks/T02-mark-and-correct-a-delivery.md (depends on T01)
+3:[backlog] T03 · Undo a delivery — tasks/T03-undo-a-delivery.md (depends on T02)

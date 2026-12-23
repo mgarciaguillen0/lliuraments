@@ -1,0 +1,232 @@
+// DOM code: fetches the data, builds the grid model with the pure logic
+// module, and renders it. Data text is always inserted with textContent.
+
+import {
+  buildViewModel,
+  daysLeft,
+  formatDate,
+  parseDateUTC,
+} from "./lliuraments.js";
+
+const STATUS_LABELS = {
+  "on-time": "Lliurat",
+  late: "Tard",
+  pending: "Pendent",
+};
+
+const container = document.getElementById("grid-container");
+
+function todayString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function showMessage(text, isError) {
+  container.textContent = "";
+  const p = document.createElement("p");
+  p.className = isError ? "message message--error" : "message";
+  p.textContent = text;
+  container.appendChild(p);
+}
+
+function makeStatusBadge(status) {
+  const badge = document.createElement("span");
+  badge.className = `status status--${status}`;
+  badge.textContent = STATUS_LABELS[status] ?? status;
+  return badge;
+}
+
+function makeCellButton(cell) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "cell-button";
+  button.disabled = true; // read-only in this task
+  button.setAttribute(
+    "aria-label",
+    `${STATUS_LABELS[cell.status] ?? cell.status}` +
+      (cell.date ? `, ${formatDate(parseDateUTC(cell.date))}` : "")
+  );
+  button.appendChild(makeStatusBadge(cell.status));
+  if (cell.date) {
+    const date = document.createElement("span");
+    date.className = "cell-date";
+    date.textContent = formatDate(parseDateUTC(cell.date));
+    button.appendChild(date);
+  }
+  return button;
+}
+
+function makePracticeHeader(practice, today) {
+  const th = document.createElement("th");
+  th.scope = "col";
+  th.className = "col-practice";
+
+  const title = document.createElement("span");
+  title.className = "practice-title";
+  title.textContent = practice.title;
+  th.appendChild(title);
+
+  const meta = document.createElement("span");
+  meta.className = "practice-meta";
+  const due = formatDate(parseDateUTC(practice.dueDate));
+  const left = daysLeft(practice, today);
+  let countdown;
+  if (!Number.isFinite(left)) {
+    countdown = "";
+  } else if (left === 0) {
+    countdown = "Venç avui";
+  } else if (left > 0) {
+    countdown = `Queden ${left} ${left === 1 ? "dia" : "dies"}`;
+  } else {
+    const past = -left;
+    countdown = `Vençut fa ${past} ${past === 1 ? "dia" : "dies"}`;
+  }
+  meta.textContent = countdown ? `${due} · ${countdown}` : due;
+  th.appendChild(meta);
+  return th;
+}
+
+function renderGrid(data) {
+  const model = buildViewModel(data);
+  const today = todayString();
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "table-wrapper";
+
+  const table = document.createElement("table");
+
+  const caption = document.createElement("caption");
+  caption.textContent =
+    "Estat de lliuraments de cada estudiant per pràctica";
+  table.appendChild(caption);
+
+  // Header: corner + one column per practice + summary columns.
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+
+  const corner = document.createElement("th");
+  corner.scope = "col";
+  corner.className = "corner";
+  corner.textContent = "Estudiant";
+  headRow.appendChild(corner);
+
+  for (const practice of model.columns) {
+    headRow.appendChild(makePracticeHeader(practice, today));
+  }
+
+  for (const label of ["Lliurades a temps", "Tardes", "Pendents"]) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.className = "col-summary";
+    th.textContent = label;
+    headRow.appendChild(th);
+  }
+
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+
+  // Body: one row per student.
+  const tbody = document.createElement("tbody");
+  for (const row of model.rows) {
+    const tr = document.createElement("tr");
+
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.className = "row-student";
+    name.textContent = row.name;
+    tr.appendChild(name);
+
+    for (const cell of row.cells) {
+      const td = document.createElement("td");
+      const practice = model.columns.find(
+        (column) => column.id === cell.practiceId
+      );
+      td.dataset.label = practice ? practice.title : "";
+      td.appendChild(makeCellButton(cell));
+      tr.appendChild(td);
+    }
+
+    const summaryValues = [
+      row.totals.onTime,
+      row.totals.late,
+      row.totals.pending,
+    ];
+    for (const value of summaryValues) {
+      const td = document.createElement("td");
+      td.className = "col-summary";
+      td.textContent = String(value);
+      tr.appendChild(td);
+    }
+
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+
+  // Footer: per-practice totals and rate, plus overall totals.
+  const tfoot = document.createElement("tfoot");
+  const footRow = document.createElement("tr");
+
+  const footCorner = document.createElement("th");
+  footCorner.scope = "row";
+  footCorner.dataset.label = "Total";
+  footCorner.textContent = "Total";
+  footRow.appendChild(footCorner);
+
+  let totalOnTime = 0;
+  let totalLate = 0;
+  let totalPending = 0;
+
+  for (const practice of model.columns) {
+    const td = document.createElement("td");
+    td.className = "col-summary";
+    td.dataset.label = practice.title;
+    const rate = document.createElement("span");
+    rate.className = "rate";
+    rate.textContent = `${practice.delivered}/${practice.total} · ${practice.rate}%`;
+    td.appendChild(rate);
+    footRow.appendChild(td);
+
+    for (const row of model.rows) {
+      const cell = row.cells.find(
+        (candidate) => candidate.practiceId === practice.id
+      );
+      if (cell.status === "on-time") totalOnTime += 1;
+      else if (cell.status === "late") totalLate += 1;
+      else totalPending += 1;
+    }
+  }
+
+  const footSummary = [totalOnTime, totalLate, totalPending];
+  for (const value of footSummary) {
+    const td = document.createElement("td");
+    td.className = "col-summary";
+    td.textContent = String(value);
+    footRow.appendChild(td);
+  }
+
+  tfoot.appendChild(footRow);
+  table.appendChild(tfoot);
+
+  wrapper.appendChild(table);
+  container.textContent = "";
+  container.appendChild(wrapper);
+}
+
+async function load() {
+  showMessage("Carregant dades...", false);
+  try {
+    const response = await fetch("./api/data", { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    renderGrid(data);
+  } catch {
+    showMessage("No s'han pogut carregar les dades.", true);
+  }
+}
+
+load();

@@ -1,0 +1,162 @@
+// Unit tests for the pure logic in webs/lliuraments.js.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  statusOf,
+  daysLeft,
+  nextId,
+  buildViewModel,
+  parseDateUTC,
+  formatDate,
+} from "../webs/lliuraments.js";
+
+test("statusOf: on-time when the delivery is before the due date", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  const delivery = { studentId: 1, practiceId: 1, date: "2026-09-23" };
+  assert.equal(statusOf(delivery, practice), "on-time");
+});
+
+test("statusOf: late when the delivery is after the due date", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  const delivery = { studentId: 1, practiceId: 1, date: "2026-09-25" };
+  assert.equal(statusOf(delivery, practice), "late");
+});
+
+test("statusOf: pending when there is no delivery", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  assert.equal(statusOf(null, practice), "pending");
+  assert.equal(statusOf(undefined, practice), "pending");
+});
+
+test("statusOf: exact due-date boundary is on-time", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  const delivery = { studentId: 1, practiceId: 1, date: "2026-09-24" };
+  assert.equal(statusOf(delivery, practice), "on-time");
+});
+
+test("statusOf: one day past the due date is late", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  const delivery = { studentId: 1, practiceId: 1, date: "2026-09-25" };
+  assert.equal(statusOf(delivery, practice), "late");
+});
+
+test("statusOf: invalid date string is pending", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  assert.equal(statusOf({ date: "24/09/2026" }, practice), "pending");
+  assert.equal(statusOf({ date: "not-a-date" }, practice), "pending");
+  assert.equal(statusOf({ date: "" }, practice), "pending");
+  assert.equal(statusOf({ date: "2026-02-30" }, practice), "pending");
+  assert.equal(statusOf({ date: null }, practice), "pending");
+});
+
+test("daysLeft: negative when the due date has passed", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  assert.equal(daysLeft(practice, "2026-10-04"), -10);
+});
+
+test("daysLeft: zero when the due date is today", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-09-24" };
+  assert.equal(daysLeft(practice, "2026-09-24"), 0);
+});
+
+test("daysLeft: positive when the due date is in the future", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-10-08" };
+  assert.equal(daysLeft(practice, "2026-10-01"), 7);
+});
+
+test("daysLeft: identical results at UTC+12 and UTC-5", () => {
+  const practice = { id: 1, title: "P1", dueDate: "2026-10-08" };
+  const today = "2026-10-01";
+  const originalTz = process.env.TZ;
+  try {
+    process.env.TZ = "Etc/GMT-12"; // UTC+12
+    const atPlus12 = daysLeft(practice, today);
+    process.env.TZ = "Etc/GMT+5"; // UTC-5
+    const atMinus5 = daysLeft(practice, today);
+    assert.equal(atPlus12, 7);
+    assert.equal(atMinus5, 7);
+    assert.equal(atPlus12, atMinus5);
+  } finally {
+    if (originalTz === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTz;
+    }
+  }
+});
+
+test("nextId: 1 for an empty list", () => {
+  assert.equal(nextId([]), 1);
+});
+
+test("nextId: max(id) + 1 over a list with gaps", () => {
+  assert.equal(nextId([{ id: 2 }, { id: 5 }, { id: 3 }]), 6);
+  assert.equal(nextId([{ id: 7 }]), 8);
+});
+
+test("buildViewModel: a late delivery is counted once in late, not in onTime", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-25" }],
+  };
+  const model = buildViewModel(data);
+  assert.equal(model.rows.length, 1);
+  assert.deepEqual(model.rows[0].totals, { onTime: 0, late: 1, pending: 0 });
+  assert.equal(model.rows[0].cells[0].status, "late");
+});
+
+test("buildViewModel: a practice with no deliveries yields rate: 0", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [],
+  };
+  const model = buildViewModel(data);
+  assert.equal(model.columns[0].rate, 0);
+  assert.equal(model.columns[0].delivered, 0);
+  assert.equal(model.rows[0].totals.pending, 1);
+});
+
+test("buildViewModel: rates and totals over a mixed grid", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-09-24" },
+      { id: 2, title: "P2", dueDate: "2026-10-08" },
+    ],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" }, // on-time
+      { studentId: 1, practiceId: 2, date: "2026-10-09" }, // late
+      { studentId: 2, practiceId: 1, date: "2026-09-24" }, // on-time (boundary)
+      // student 2, practice 2: pending
+    ],
+  };
+  const model = buildViewModel(data);
+  assert.equal(model.rows.length, 2);
+  assert.equal(model.columns.length, 2);
+  assert.deepEqual(model.rows[0].totals, { onTime: 1, late: 1, pending: 0 });
+  assert.deepEqual(model.rows[1].totals, { onTime: 1, late: 0, pending: 1 });
+  assert.equal(model.columns[0].delivered, 2);
+  assert.equal(model.columns[0].rate, 100);
+  assert.equal(model.columns[1].delivered, 1);
+  assert.equal(model.columns[1].rate, 50);
+});
+
+test("parseDateUTC: parses YYYY-MM-DD as UTC midnight", () => {
+  assert.equal(parseDateUTC("2026-09-24"), Date.UTC(2026, 8, 24));
+  assert.ok(Number.isNaN(parseDateUTC("24/09/2026")));
+  assert.ok(Number.isNaN(parseDateUTC("2026-13-01")));
+  assert.ok(Number.isNaN(parseDateUTC("2026-00-10")));
+  assert.ok(Number.isNaN(parseDateUTC("2026-09-31")));
+});
+
+test("formatDate: renders DD/MM/YYYY", () => {
+  assert.equal(formatDate(Date.UTC(2026, 2, 5)), "05/03/2026");
+  assert.equal(formatDate(Date.UTC(2026, 8, 24)), "24/09/2026");
+});

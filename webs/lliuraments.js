@@ -1,0 +1,127 @@
+// Pure logic for the Lliuraments app: no DOM, no fetch, no Node APIs.
+// Used by the page (webs/main.js) and by the tests (tests/lliuraments.test.mjs).
+
+// Parse a "YYYY-MM-DD" string into a UTC midnight timestamp.
+// Returns NaN when the string is not a valid calendar date.
+export function parseDateUTC(str) {
+  if (typeof str !== "string") return NaN;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str.trim());
+  if (!match) return NaN;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return NaN;
+  const timestamp = Date.UTC(year, month - 1, day);
+  // Reject impossible calendar dates such as 2026-02-30 (Date.UTC rolls them over).
+  const rolled = new Date(timestamp);
+  if (
+    rolled.getUTCFullYear() !== year ||
+    rolled.getUTCMonth() !== month - 1 ||
+    rolled.getUTCDate() !== day
+  ) {
+    return NaN;
+  }
+  return timestamp;
+}
+
+// Format a timestamp as "DD/MM/YYYY" for display.
+export function formatDate(timestamp) {
+  if (!Number.isFinite(timestamp)) return "";
+  const date = new Date(timestamp);
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const year = String(date.getUTCFullYear());
+  return `${day}/${month}/${year}`;
+}
+
+// Status of one (student, practice) pair:
+// "on-time" when the delivery date is on or before the due date,
+// "late" when it is after, "pending" when there is no delivery.
+// Dates are compared as UTC midnights, never with new Date(str).
+export function statusOf(delivery, practice) {
+  if (!delivery || !practice) return "pending";
+  const deliveryTime = parseDateUTC(delivery.date);
+  const dueTime = parseDateUTC(practice.dueDate);
+  if (!Number.isFinite(deliveryTime) || !Number.isFinite(dueTime)) {
+    return "pending";
+  }
+  return deliveryTime <= dueTime ? "on-time" : "late";
+}
+
+// Integer days from today to the practice due date, as UTC midnights.
+// Negative when the due date has passed, zero when it is today.
+export function daysLeft(practice, today) {
+  const dueTime = parseDateUTC(practice.dueDate);
+  const todayTime = parseDateUTC(today);
+  if (!Number.isFinite(dueTime) || !Number.isFinite(todayTime)) return NaN;
+  return Math.round((dueTime - todayTime) / 86400000);
+}
+
+// Max(id) + 1 over the list, or 1 when the list is empty.
+export function nextId(list) {
+  let max = 0;
+  for (const item of list) {
+    if (Number.isFinite(item.id) && item.id > max) max = item.id;
+  }
+  return max + 1;
+}
+
+// Build the grid model: one row per student, one column per practice,
+// each cell carrying its status, plus per-student totals and
+// per-practice percentage. A practice with no deliveries yields rate: 0.
+export function buildViewModel(data) {
+  const practices = Array.isArray(data.practices) ? data.practices : [];
+  const students = Array.isArray(data.students) ? data.students : [];
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+
+  // Index deliveries by the pair (studentId, practiceId).
+  const deliveryByPair = new Map();
+  for (const delivery of deliveries) {
+    deliveryByPair.set(`${delivery.studentId}:${delivery.practiceId}`, delivery);
+  }
+
+  const rows = students.map((student) => {
+    const cells = practices.map((practice) => {
+      const delivery =
+        deliveryByPair.get(`${student.id}:${practice.id}`) ?? null;
+      return {
+        studentId: student.id,
+        practiceId: practice.id,
+        status: statusOf(delivery, practice),
+        date: delivery ? delivery.date : null,
+      };
+    });
+    const onTime = cells.filter((cell) => cell.status === "on-time").length;
+    const late = cells.filter((cell) => cell.status === "late").length;
+    const pending = cells.filter((cell) => cell.status === "pending").length;
+    return {
+      id: student.id,
+      name: student.name,
+      group: student.group,
+      cells,
+      totals: { onTime, late, pending },
+    };
+  });
+
+  const columns = practices.map((practice) => {
+    let delivered = 0;
+    for (const row of rows) {
+      const cell = row.cells.find(
+        (candidate) => candidate.practiceId === practice.id
+      );
+      if (cell && cell.status !== "pending") delivered += 1;
+    }
+    const total = rows.length;
+    const rate = total === 0 ? 0 : Math.round((delivered / total) * 100);
+    return {
+      id: practice.id,
+      title: practice.title,
+      dueDate: practice.dueDate,
+      delivered,
+      total,
+      rate,
+    };
+  });
+
+  return { rows, columns };
+}
