@@ -7,7 +7,14 @@
   --color-text: #1f2937;
   --color-text-muted: #6b7280;
   --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-on-primary: #ffffff;
   --color-focus: #1d4ed8;
+  --color-danger-text: #b91c1c;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
+  --color-on-danger: #ffffff;
+  --color-row-hover: #f9fafb;
 
   --color-on-time-bg: #dcfce7;
   --color-on-time-text: #166534;
@@ -26,6 +33,31 @@
 
   --font-stack: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, sans-serif;
+}
+
+/* Dark theme: the same variables, redefined on the html element. */
+:root[data-theme="dark"] {
+  --color-bg: #111827;
+  --color-surface: #1f2937;
+  --color-border: #374151;
+  --color-text: #f9fafb;
+  --color-text-muted: #9ca3af;
+  --color-primary: #60a5fa;
+  --color-primary-hover: #93c5fd;
+  --color-on-primary: #111827;
+  --color-focus: #93c5fd;
+  --color-danger-text: #fca5a5;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #dc2626;
+  --color-on-danger: #ffffff;
+  --color-row-hover: #273244;
+
+  --color-on-time-bg: #14532d;
+  --color-on-time-text: #bbf7d0;
+  --color-late-bg: #78350f;
+  --color-late-text: #fde68a;
+  --color-pending-bg: #374151;
+  --color-pending-text: #d1d5db;
 }
 
 * {
@@ -81,6 +113,115 @@ main {
   margin: 0 0 var(--space-3);
   font-size: 1.25rem;
   font-weight: 600;
+}
+
+/* Section header with the group filter and the theme button */
+
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.section-header h2 {
+  margin: 0;
+}
+
+.grid-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.field label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+#group-filter {
+  display: block;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  font: inherit;
+  color: inherit;
+  background-color: var(--color-surface);
+}
+
+#group-filter:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Compact card list: one card per student, shown below 720px instead
+   of the table (see the media query at the end of this file) */
+
+.card-list {
+  display: none;
+}
+
+.student-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background-color: var(--color-surface);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.student-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.student-card-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.student-card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.student-card-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+.student-card-label {
+  flex: 1 1 50%;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.student-card-content {
+  flex: 0 1 auto;
+}
+
+.student-card-totals {
+  margin: var(--space-2) 0 0;
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
 }
 
 .page-footer {
@@ -197,7 +338,7 @@ thead th.corner {
 
 tbody tr:hover td,
 tbody tr:hover th {
-  background-color: #f9fafb;
+  background-color: var(--color-row-hover);
 }
 
 /* Status badges: text is always present, colour is never the only clue */
@@ -289,7 +430,7 @@ button.row-action:focus-visible {
 }
 
 button.row-action--danger {
-  color: #b91c1c;
+  color: var(--color-danger-text);
 }
 
 button.row-action--danger:hover {
@@ -328,25 +469,25 @@ button.row-action--danger:hover {
 .button--primary {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 
 .button--primary:hover {
-  background-color: #1e40af;
-  border-color: #1e40af;
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
 }
 
 /* Destructive actions (undo a delivery) are distinguished from the rest */
 
 .button--danger {
-  background-color: #b91c1c;
-  border-color: #b91c1c;
-  color: #ffffff;
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-on-danger);
 }
 
 .button--danger:hover {
-  background-color: #991b1b;
-  border-color: #991b1b;
+  background-color: var(--color-danger-hover);
+  border-color: var(--color-danger-hover);
 }
 
 /* Mark/correct delivery dialog, student dialog and practice dialog */
@@ -443,117 +584,38 @@ tfoot .rate {
   font-weight: 400;
 }
 
-/* Mobile: below 700px the table becomes a card per student (CSS only) */
+/* Mobile: below 720px the table is replaced by a compact card list,
+   one card per student. Above 720px the table wrapper scrolls
+   horizontally with the name column pinned (position: sticky, see
+   above). */
 
-@media (max-width: 699px) {
+@media (max-width: 719px) {
   .card {
     padding: var(--space-3);
   }
 
   .table-wrapper {
-    overflow-x: visible;
-  }
-
-  table,
-  tbody,
-  tr,
-  td,
-  th {
-    display: block;
-  }
-
-  caption {
-    display: block;
-  }
-
-  thead {
-    display: block;
-    margin-bottom: var(--space-3);
-  }
-
-  thead tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  thead th {
-    display: block;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-small);
-    padding: var(--space-2);
-    max-width: none;
-    white-space: normal;
-  }
-
-  /* Hide the corner and summary header cells on mobile */
-  thead th.corner,
-  thead th.col-summary {
     display: none;
   }
 
-  tbody tr {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-small);
-    margin-bottom: var(--space-3);
-    padding: var(--space-2);
-    background-color: var(--color-surface);
+  .card-list {
+    display: block;
   }
 
-  tbody tr:hover td,
-  tbody tr:hover th {
-    background-color: transparent;
+  .section-header {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  th.row-student {
-    position: static;
-    max-width: none;
-    white-space: normal;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: var(--space-2);
-    margin-bottom: var(--space-2);
+  .grid-controls {
+    width: 100%;
   }
 
-  td {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    border-bottom: none;
-    padding: var(--space-1) var(--space-2);
-    position: static;
+  .field {
+    flex: 1 1 auto;
   }
 
-  td::before {
-    content: attr(data-label);
-    flex: 1 1 50%;
-    min-width: 0;
-    font-size: 0.8125rem;
-    color: var(--color-text-muted);
-  }
-
-  td.col-summary {
-    text-align: right;
-  }
-
-  tfoot tr {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-small);
-    padding: var(--space-2);
-    background-color: var(--color-surface);
-  }
-
-  tfoot th,
-  tfoot td {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-    border-top: none;
-    padding: var(--space-1) var(--space-2);
-  }
-
-  tfoot th::before {
-    content: attr(data-label);
-    font-weight: 600;
+  #group-filter {
+    width: 100%;
   }
 }

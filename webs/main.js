@@ -6,7 +6,9 @@ import {
   addStudent,
   buildViewModel,
   daysLeft,
+  filterByGroup,
   formatDate,
+  groupOptions,
   parseDateUTC,
   removeDelivery,
   removePractice,
@@ -73,6 +75,8 @@ const practiceDeleteConfirmButton = document.getElementById(
 const practiceDeleteCancelButton = document.getElementById(
   "practice-delete-cancel"
 );
+const groupFilter = document.getElementById("group-filter");
+const themeToggle = document.getElementById("theme-toggle");
 
 // The last snapshot received from the server. The page always repaints
 // from this, never from data written into the code or the HTML.
@@ -92,6 +96,48 @@ let deletingStudent = null;
 let editingPractice = null;
 // The practice being deleted: { id, title }.
 let deletingPractice = null;
+// The group selected in the filter: "" means all groups.
+let selectedGroup = "";
+// Whether the dark theme is active.
+let darkTheme = false;
+
+// Rebuild the group filter options from the data, keeping the current
+// selection when it still exists. The first option is always
+// "Tots els grups" (value "").
+function renderGroupOptions(data) {
+  const options = groupOptions(data);
+  groupFilter.textContent = "";
+
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = "Tots els grups";
+  groupFilter.appendChild(all);
+
+  for (const group of options) {
+    const option = document.createElement("option");
+    option.value = group;
+    option.textContent = group;
+    groupFilter.appendChild(option);
+  }
+
+  // Fall back to all groups when the selected one no longer exists.
+  if (selectedGroup !== "" && !options.includes(selectedGroup)) {
+    selectedGroup = "";
+  }
+  groupFilter.value = selectedGroup;
+}
+
+// Apply the current theme to the page and label the toggle button with
+// the theme it switches to: "Tema fosc" in the light theme, "Tema clar"
+// in the dark theme.
+function applyTheme() {
+  if (darkTheme) {
+    document.documentElement.setAttribute("data-theme", "dark");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+  themeToggle.textContent = darkTheme ? "Tema clar" : "Tema fosc";
+}
 
 function todayString() {
   const now = new Date();
@@ -596,6 +642,20 @@ practiceDeleteDialog.addEventListener("close", () => {
   deletingPractice = null;
 });
 
+// The group filter repaints the grid with the students of the selected
+// group; "" shows all of them.
+groupFilter.addEventListener("change", () => {
+  selectedGroup = groupFilter.value;
+  if (currentData) renderGrid(currentData);
+});
+
+// The theme button switches between the light and the dark theme and
+// relabels itself with the theme it switches to.
+themeToggle.addEventListener("click", () => {
+  darkTheme = !darkTheme;
+  applyTheme();
+});
+
 function makePracticeHeader(practice, today) {
   const th = document.createElement("th");
   th.scope = "col";
@@ -681,13 +741,41 @@ function makeRowActions(student) {
   return actions;
 }
 
+// Repaint the grid from a data snapshot: refresh the group options,
+// apply the group filter, and render the table (wide screens) plus the
+// compact card list (narrow screens). When the filter produces no rows,
+// a message replaces the grid.
 function renderGrid(data) {
-  const model = buildViewModel(data);
+  renderGroupOptions(data);
+
+  const filtered = filterByGroup(data, selectedGroup);
+  const model = buildViewModel(filtered);
   const today = todayString();
+
+  container.textContent = "";
+
+  if (model.rows.length === 0) {
+    const message = document.createElement("p");
+    message.className = "message";
+    message.textContent = "No hi ha estudis per a aquest grup.";
+    container.appendChild(message);
+    return;
+  }
 
   const wrapper = document.createElement("div");
   wrapper.className = "table-wrapper";
+  wrapper.appendChild(makeTable(model, today));
+  container.appendChild(wrapper);
 
+  const cards = document.createElement("div");
+  cards.className = "card-list";
+  for (const row of model.rows) {
+    cards.appendChild(makeStudentCard(row, model.columns));
+  }
+  container.appendChild(cards);
+}
+
+function makeTable(model, today) {
   const table = document.createElement("table");
 
   const caption = document.createElement("caption");
@@ -803,12 +891,66 @@ function renderGrid(data) {
   tfoot.appendChild(footRow);
   table.appendChild(tfoot);
 
-  wrapper.appendChild(table);
-  container.textContent = "";
-  container.appendChild(wrapper);
+  return table;
+}
+
+// One compact card per student for narrow screens: the name with its
+// actions, one line per practice with the status badge and the date,
+// and the totals. Every cell button keeps the same behaviour as in the
+// table, so it stays reachable with Tab and activatable with Enter or
+// Space.
+function makeStudentCard(row, columns) {
+  const card = document.createElement("article");
+  card.className = "student-card";
+
+  const header = document.createElement("div");
+  header.className = "student-card-header";
+
+  const name = document.createElement("h3");
+  name.className = "student-card-name";
+  name.textContent = row.name;
+  header.appendChild(name);
+  header.appendChild(makeRowActions(row));
+
+  card.appendChild(header);
+
+  const list = document.createElement("ul");
+  list.className = "student-card-list";
+
+  for (const cell of row.cells) {
+    const practice = columns.find((column) => column.id === cell.practiceId);
+    const title = practice ? practice.title : "";
+
+    const item = document.createElement("li");
+    item.className = "student-card-item";
+
+    const label = document.createElement("span");
+    label.className = "student-card-label";
+    label.textContent = title;
+    item.appendChild(label);
+
+    const content = document.createElement("span");
+    content.className = "student-card-content";
+    content.appendChild(makeCellButton(cell, row.name, title));
+    item.appendChild(content);
+
+    list.appendChild(item);
+  }
+
+  card.appendChild(list);
+
+  const totals = document.createElement("p");
+  totals.className = "student-card-totals";
+  totals.textContent =
+    `Lliurades a temps: ${row.totals.onTime} · ` +
+    `Tardes: ${row.totals.late} · Pendents: ${row.totals.pending}`;
+  card.appendChild(totals);
+
+  return card;
 }
 
 async function load() {
+  applyTheme();
   showMessage("Carregant dades...", false);
   try {
     const response = await fetch("./api/data", { cache: "no-store" });

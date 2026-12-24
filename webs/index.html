@@ -14,7 +14,18 @@
 
     <main>
       <section class="card" id="grid-section" aria-live="polite">
-        <h2>Graella de lliuraments</h2>
+        <div class="section-header">
+          <h2>Graella de lliuraments</h2>
+          <div class="grid-controls">
+            <div class="field">
+              <label for="group-filter">Grup</label>
+              <select id="group-filter">
+                <option value="">Tots els grups</option>
+              </select>
+            </div>
+            <button type="button" id="theme-toggle" class="button">Tema fosc</button>
+          </div>
+        </div>
         <p id="save-message" class="message message--error" role="alert" hidden></p>
         <div id="grid-container">
           <p class="message">Carregant dades...</p>

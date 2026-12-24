@@ -294,6 +294,48 @@ export function nextId(list) {
   return max + 1;
 }
 
+// Unique, sorted, non-empty group values from data.students, as an
+// array of strings. Students without a group are ignored.
+export function groupOptions(data) {
+  const students = Array.isArray(data.students) ? data.students : [];
+  const groups = new Set();
+  for (const student of students) {
+    const group = student.group;
+    if (typeof group === "string" && group.trim() !== "") {
+      groups.add(group);
+    }
+  }
+  return [...groups].sort();
+}
+
+// New snapshot with only the students whose group matches group, and
+// only the deliveries whose studentId belongs to those students. When
+// group is "" (or absent) it returns all students and all deliveries.
+// Practices are always kept. Never mutates the input.
+export function filterByGroup(data, group) {
+  const practices = Array.isArray(data.practices) ? data.practices : [];
+  const students = Array.isArray(data.students) ? data.students : [];
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+
+  if (group === "" || group === undefined || group === null) {
+    return {
+      practices: practices.map((practice) => ({ ...practice })),
+      students: students.map((student) => ({ ...student })),
+      deliveries: deliveries.map((delivery) => ({ ...delivery })),
+    };
+  }
+
+  const matching = students.filter((student) => student.group === group);
+  const matchingIds = new Set(matching.map((student) => student.id));
+  return {
+    practices: practices.map((practice) => ({ ...practice })),
+    students: matching.map((student) => ({ ...student })),
+    deliveries: deliveries
+      .filter((delivery) => matchingIds.has(delivery.studentId))
+      .map((delivery) => ({ ...delivery })),
+  };
+}
+
 // Build the grid model: one row per student, one column per practice,
 // each cell carrying its status, plus per-student totals and
 // per-practice percentage. A practice with no deliveries yields rate: 0.

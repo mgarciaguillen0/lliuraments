@@ -21,6 +21,8 @@ import {
   addPractice,
   updatePractice,
   removePractice,
+  groupOptions,
+  filterByGroup,
 } from "../webs/lliuraments.js";
 
 test("statusOf: on-time when the delivery is before the due date", () => {
@@ -614,5 +616,120 @@ test("removePractice: does not mutate the input", () => {
   const snapshot = JSON.parse(JSON.stringify(data));
   removePractice(data, 1);
   removePractice(data, 999);
+  assert.deepEqual(data, snapshot);
+});
+
+// groupOptions
+
+test("groupOptions: returns the unique, sorted, non-empty groups", () => {
+  const data = {
+    practices: [],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "SMX-2" },
+      { id: 3, name: "Ava", group: "DAM-1" },
+      { id: 4, name: "Adel", group: "DAM-2" },
+    ],
+    deliveries: [],
+  };
+  assert.deepEqual(groupOptions(data), ["DAM-1", "DAM-2", "SMX-2"]);
+});
+
+test("groupOptions: ignores empty, blank, and missing groups", () => {
+  const data = {
+    practices: [],
+    students: [
+      { id: 1, name: "Ada", group: "" },
+      { id: 2, name: "Alan", group: "   " },
+      { id: 3, name: "Ava" },
+      { id: 4, name: "Adel", group: null },
+      { id: 5, name: "Adam", group: "SMX-1" },
+    ],
+    deliveries: [],
+  };
+  assert.deepEqual(groupOptions(data), ["SMX-1"]);
+});
+
+test("groupOptions: returns an empty array when there are no students", () => {
+  assert.deepEqual(groupOptions({ practices: [], students: [], deliveries: [] }), []);
+});
+
+// filterByGroup
+
+test("filterByGroup: keeps only the students of the group and their deliveries", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-09-24" },
+      { id: 2, title: "P2", dueDate: "2026-10-08" },
+    ],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+      { id: 3, name: "Ava", group: "SMX-2" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+      { studentId: 3, practiceId: 2, date: "2026-10-07" },
+    ],
+  };
+  const filtered = filterByGroup(data, "DAM-1");
+  assert.deepEqual(filtered.practices, data.practices);
+  assert.deepEqual(filtered.students, [
+    { id: 1, name: "Ada", group: "DAM-1" },
+    { id: 2, name: "Alan", group: "DAM-1" },
+  ]);
+  // Only the deliveries of the students of the group remain.
+  assert.deepEqual(filtered.deliveries, [
+    { studentId: 1, practiceId: 1, date: "2026-09-23" },
+    { studentId: 2, practiceId: 1, date: "2026-09-29" },
+  ]);
+});
+
+test("filterByGroup: returns all students and deliveries for an empty group", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "SMX-2" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const filtered = filterByGroup(data, "");
+  assert.deepEqual(filtered.practices, data.practices);
+  assert.deepEqual(filtered.students, data.students);
+  assert.deepEqual(filtered.deliveries, data.deliveries);
+});
+
+test("filterByGroup: returns no students or deliveries for an unknown group", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const filtered = filterByGroup(data, "SMX-9");
+  assert.deepEqual(filtered.practices, data.practices);
+  assert.deepEqual(filtered.students, []);
+  assert.deepEqual(filtered.deliveries, []);
+});
+
+test("filterByGroup: does not mutate the input", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "SMX-2" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  filterByGroup(data, "DAM-1");
+  filterByGroup(data, "");
   assert.deepEqual(data, snapshot);
 });
