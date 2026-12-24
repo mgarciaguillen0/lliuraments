@@ -7,6 +7,7 @@ import {
   buildViewModel,
   daysLeft,
   filterByGroup,
+  filterStudentsByName,
   formatDate,
   groupOptions,
   parseDateUTC,
@@ -76,6 +77,7 @@ const practiceDeleteCancelButton = document.getElementById(
   "practice-delete-cancel"
 );
 const groupFilter = document.getElementById("group-filter");
+const nameFilter = document.getElementById("name-filter");
 const themeToggle = document.getElementById("theme-toggle");
 
 // The last snapshot received from the server. The page always repaints
@@ -98,6 +100,8 @@ let editingPractice = null;
 let deletingPractice = null;
 // The group selected in the filter: "" means all groups.
 let selectedGroup = "";
+// The text typed in the name filter: "" means no name filter.
+let nameQuery = "";
 // Whether the dark theme is active.
 let darkTheme = false;
 
@@ -649,6 +653,13 @@ groupFilter.addEventListener("change", () => {
   if (currentData) renderGrid(currentData);
 });
 
+// The name filter repaints the grid in real time with the students whose
+// name contains the typed text; "" shows all of them.
+nameFilter.addEventListener("input", () => {
+  nameQuery = nameFilter.value;
+  if (currentData) renderGrid(currentData);
+});
+
 // The theme button switches between the light and the dark theme and
 // relabels itself with the theme it switches to.
 themeToggle.addEventListener("click", () => {
@@ -742,13 +753,16 @@ function makeRowActions(student) {
 }
 
 // Repaint the grid from a data snapshot: refresh the group options,
-// apply the group filter, and render the table (wide screens) plus the
-// compact card list (narrow screens). When the filter produces no rows,
-// a message replaces the grid.
+// apply the group and name filters, and render the table (wide screens)
+// plus the compact card list (narrow screens). When the filters produce
+// no rows, a message replaces the grid.
 function renderGrid(data) {
   renderGroupOptions(data);
 
-  const filtered = filterByGroup(data, selectedGroup);
+  const filtered = filterStudentsByName(
+    filterByGroup(data, selectedGroup),
+    nameQuery
+  );
   const model = buildViewModel(filtered);
   const today = todayString();
 
@@ -757,7 +771,10 @@ function renderGrid(data) {
   if (model.rows.length === 0) {
     const message = document.createElement("p");
     message.className = "message";
-    message.textContent = "No hi ha estudis per a aquest grup.";
+    message.textContent =
+      nameQuery !== ""
+        ? "No hi ha alumnes que coincideixin."
+        : "No hi ha estudis per a aquest grup.";
     container.appendChild(message);
     return;
   }

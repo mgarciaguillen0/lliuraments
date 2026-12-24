@@ -138,3 +138,4 @@ Unknown path → `404`; malformed JSON body → `400`; id that does not exist �
 4:[done] T04 · Manage students — tasks/T04-manage-students.md (depends on T03)
 5:[done] T05 · Manage practices — tasks/T05-manage-practices.md (depends on T04)
 6:[done] T06 · Polish it into a product — tasks/T06-polish-product.md (depends on T05)
+7:[done] T07 · Filter the student table by name — tasks/T07-filter-students-by-name.md (depends on T06)

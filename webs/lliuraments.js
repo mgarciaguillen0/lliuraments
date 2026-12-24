@@ -336,6 +336,38 @@ export function filterByGroup(data, group) {
   };
 }
 
+// New snapshot with only the students whose name contains query as a
+// case-insensitive substring, and only the deliveries whose studentId
+// belongs to those students. When query is "" (or absent) it returns all
+// students and all deliveries. Practices are always kept. The original
+// order is preserved. Never mutates the input.
+export function filterStudentsByName(data, query) {
+  const practices = Array.isArray(data.practices) ? data.practices : [];
+  const students = Array.isArray(data.students) ? data.students : [];
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+
+  if (query === "" || query === undefined || query === null) {
+    return {
+      practices: practices.map((practice) => ({ ...practice })),
+      students: students.map((student) => ({ ...student })),
+      deliveries: deliveries.map((delivery) => ({ ...delivery })),
+    };
+  }
+
+  const needle = String(query).toLowerCase();
+  const matching = students.filter((student) =>
+    String(student.name ?? "").toLowerCase().includes(needle)
+  );
+  const matchingIds = new Set(matching.map((student) => student.id));
+  return {
+    practices: practices.map((practice) => ({ ...practice })),
+    students: matching.map((student) => ({ ...student })),
+    deliveries: deliveries
+      .filter((delivery) => matchingIds.has(delivery.studentId))
+      .map((delivery) => ({ ...delivery })),
+  };
+}
+
 // Build the grid model: one row per student, one column per practice,
 // each cell carrying its status, plus per-student totals and
 // per-practice percentage. A practice with no deliveries yields rate: 0.

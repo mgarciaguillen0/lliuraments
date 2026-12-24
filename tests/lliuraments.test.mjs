@@ -23,6 +23,7 @@ import {
   removePractice,
   groupOptions,
   filterByGroup,
+  filterStudentsByName,
 } from "../webs/lliuraments.js";
 
 test("statusOf: on-time when the delivery is before the due date", () => {
@@ -731,5 +732,108 @@ test("filterByGroup: does not mutate the input", () => {
   const snapshot = JSON.parse(JSON.stringify(data));
   filterByGroup(data, "DAM-1");
   filterByGroup(data, "");
+  assert.deepEqual(data, snapshot);
+});
+
+// filterStudentsByName
+
+test("filterStudentsByName: matches names case-insensitively as substrings", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ana", group: "DAM-1" },
+      { id: 2, name: "ANNA", group: "DAM-1" },
+      { id: 3, name: "Joana", group: "SMX-2" },
+      { id: 4, name: "Pere", group: "SMX-2" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-24" },
+      { studentId: 3, practiceId: 1, date: "2026-09-25" },
+      { studentId: 4, practiceId: 1, date: "2026-09-26" },
+    ],
+  };
+  // "ana" matches "Ana" and "Joana" but not "ANNA" (no "ana" substring).
+  const filtered = filterStudentsByName(data, "ana");
+  assert.deepEqual(filtered.students.map((student) => student.id), [1, 3]);
+  // Only the deliveries of the matching students remain.
+  assert.deepEqual(filtered.deliveries.map((delivery) => delivery.studentId), [
+    1, 3,
+  ]);
+  assert.deepEqual(filtered.practices, data.practices);
+  // The query is case-insensitive too: "ANNA" matches "Anna"-style names.
+  const upper = filterStudentsByName(data, "ANNA");
+  assert.deepEqual(upper.students.map((student) => student.id), [2]);
+  assert.deepEqual(upper.deliveries.map((delivery) => delivery.studentId), [2]);
+});
+
+test("filterStudentsByName: an empty query returns all students and deliveries", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "SMX-2" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const filtered = filterStudentsByName(data, "");
+  assert.deepEqual(filtered.practices, data.practices);
+  assert.deepEqual(filtered.students, data.students);
+  assert.deepEqual(filtered.deliveries, data.deliveries);
+});
+
+test("filterStudentsByName: no match returns empty students and deliveries", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const filtered = filterStudentsByName(data, "zzz");
+  assert.deepEqual(filtered.practices, data.practices);
+  assert.deepEqual(filtered.students, []);
+  assert.deepEqual(filtered.deliveries, []);
+});
+
+test("filterStudentsByName: preserves the original order of students and deliveries", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 3, name: "Joana", group: "SMX-2" },
+      { id: 1, name: "Ana", group: "DAM-1" },
+      { id: 2, name: "ANNA", group: "DAM-1" },
+      { id: 4, name: "Pere", group: "SMX-2" },
+    ],
+    deliveries: [
+      { studentId: 4, practiceId: 1, date: "2026-09-26" },
+      { studentId: 2, practiceId: 1, date: "2026-09-24" },
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 3, practiceId: 1, date: "2026-09-25" },
+    ],
+  };
+  const filtered = filterStudentsByName(data, "ana");
+  assert.deepEqual(filtered.students.map((student) => student.id), [3, 1]);
+  assert.deepEqual(filtered.deliveries.map((delivery) => delivery.studentId), [
+    1, 3,
+  ]);
+});
+
+test("filterStudentsByName: does not mutate the input", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ana", group: "DAM-1" },
+      { id: 2, name: "Pere", group: "SMX-2" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  filterStudentsByName(data, "ana");
+  filterStudentsByName(data, "");
   assert.deepEqual(data, snapshot);
 });

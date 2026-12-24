@@ -144,7 +144,8 @@ main {
   font-weight: 600;
 }
 
-#group-filter {
+#group-filter,
+#name-filter {
   display: block;
   padding: var(--space-2);
   border: 1px solid var(--color-border);
@@ -154,7 +155,8 @@ main {
   background-color: var(--color-surface);
 }
 
-#group-filter:focus-visible {
+#group-filter:focus-visible,
+#name-filter:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -615,7 +617,8 @@ tfoot .rate {
     flex: 1 1 auto;
   }
 
-  #group-filter {
+  #group-filter,
+  #name-filter {
     width: 100%;
   }
 }
