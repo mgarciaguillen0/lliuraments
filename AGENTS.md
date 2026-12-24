@@ -111,6 +111,12 @@ Two skills are available, defined in `.agents/skills/`:
     `get_student_summary`, `get_pending_practices`), the `TOOLS` map and the
     `TOOL_DEFINITIONS` array.
   - `cli/README.md` — how to run the CLI.
+- `.agents/mcp/deliveries/` — a local MCP server named `deliveries`, registered
+  in `opencode.json`. It exposes three tools (`list_pending`, `add_delivery`,
+  `remove_delivery`) to consult and modify `data/lliuraments.json` without
+  manual file edits. It uses only `@modelcontextprotocol/sdk` and `zod`, has
+  its own `package.json` with a `test` script, and its pure logic is tested in
+  `server.test.js` with sample data (never touching the real data file).
 
 The web application starts with `npm start` at the repository root and opens at
 `http://localhost:3000`. The CLI is started separately with `cd cli` and
@@ -120,6 +126,8 @@ The web application starts with `npm start` at the repository root and opens at
 
 - Run `npm test` to validate. A task is done only if the tests pass.
 - `npm test` runs `node --test`, which discovers the test files in `tests/`.
+- The `deliveries` MCP has its own tests: run
+  `npm --prefix .agents/mcp/deliveries test`.
 - Never run `npm start` during validation: it never ends.
 
 ## Language
@@ -141,3 +149,9 @@ Responses to the user are written in the user's language.
   tool asks me first; sharing is denied.
 - Gmail MCP: configured globally (gmail.modify scope). Every Gmail tool asks me
   first, including sending; creating filters is denied.
+- GitHub MCP: configured globally; the token is read from ~/.secrets/github_token.
+  Never write the token in any file.
+- Playwright MCP: available to inspect, debug and interact with websites.
+- `deliveries` MCP: local to this project (`.agents/mcp/deliveries/server.js`,
+  registered in `opencode.json`). Use it to consult, add and remove student
+  deliveries instead of editing `data/lliuraments.json` by hand.
