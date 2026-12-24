@@ -218,7 +218,7 @@ tbody tr:hover th {
   color: var(--color-pending-text);
 }
 
-/* Cell buttons: read-only in this task, but keyboard reachable */
+/* Cell buttons: open the mark/correct dialog, keyboard reachable */
 
 button.cell-button {
   display: inline-flex;
@@ -231,7 +231,12 @@ button.cell-button {
   background: none;
   font: inherit;
   color: inherit;
-  cursor: default;
+  cursor: pointer;
+}
+
+button.cell-button:hover {
+  border-color: var(--color-border);
+  background-color: var(--color-bg);
 }
 
 button.cell-button:focus-visible {
@@ -243,6 +248,103 @@ button.cell-button:focus-visible {
   font-size: 0.75rem;
   color: var(--color-text-muted);
   white-space: nowrap;
+}
+
+/* Save message above the grid */
+
+#save-message {
+  margin-bottom: var(--space-3);
+}
+
+/* Buttons */
+
+.button {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  background-color: var(--color-bg);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.button--primary {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.button--primary:hover {
+  background-color: #1e40af;
+  border-color: #1e40af;
+}
+
+/* Mark/correct delivery dialog */
+
+#delivery-dialog {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  max-width: 360px;
+  width: calc(100% - 2 * var(--space-3));
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+#delivery-dialog::backdrop {
+  background-color: rgb(17 24 39 / 0.5);
+}
+
+#delivery-dialog h2 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.dialog-context {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+#delivery-form label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+#delivery-date {
+  display: block;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  font: inherit;
+  color: inherit;
+  background-color: var(--color-surface);
+}
+
+#delivery-date:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 /* Summary columns and footer */

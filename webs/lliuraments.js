@@ -57,6 +57,44 @@ export function daysLeft(practice, today) {
   return Math.round((dueTime - todayTime) / 86400000);
 }
 
+// Validate the body of a delivery mark: body.date must be a non-blank
+// string in YYYY-MM-DD format. Returns { ok: true, date } when valid,
+// { ok: false, error } otherwise.
+export function validateDelivery(body) {
+  if (!body || typeof body !== "object") {
+    return { ok: false, error: "date is required" };
+  }
+  const date = body.date;
+  if (typeof date !== "string" || date.trim() === "") {
+    return { ok: false, error: "date is required" };
+  }
+  if (!Number.isFinite(parseDateUTC(date))) {
+    return { ok: false, error: "date must be in YYYY-MM-DD format" };
+  }
+  return { ok: true, date: date.trim() };
+}
+
+// Set the delivery for the pair (studentId, practiceId) to date,
+// replacing any existing one. Returns new data; never mutates the input.
+export function upsertDelivery(data, studentId, practiceId, date) {
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+  const index = deliveries.findIndex(
+    (delivery) =>
+      delivery.studentId === studentId && delivery.practiceId === practiceId
+  );
+  const nextDeliveries = deliveries.map((delivery) => ({ ...delivery }));
+  if (index >= 0) {
+    nextDeliveries[index] = { ...nextDeliveries[index], date };
+  } else {
+    nextDeliveries.push({ studentId, practiceId, date });
+  }
+  return {
+    practices: Array.isArray(data.practices) ? [...data.practices] : [],
+    students: Array.isArray(data.students) ? [...data.students] : [],
+    deliveries: nextDeliveries,
+  };
+}
+
 // Max(id) + 1 over the list, or 1 when the list is empty.
 export function nextId(list) {
   let max = 0;

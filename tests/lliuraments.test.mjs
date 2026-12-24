@@ -10,6 +10,8 @@ import {
   buildViewModel,
   parseDateUTC,
   formatDate,
+  validateDelivery,
+  upsertDelivery,
 } from "../webs/lliuraments.js";
 
 test("statusOf: on-time when the delivery is before the due date", () => {
@@ -159,4 +161,82 @@ test("parseDateUTC: parses YYYY-MM-DD as UTC midnight", () => {
 test("formatDate: renders DD/MM/YYYY", () => {
   assert.equal(formatDate(Date.UTC(2026, 2, 5)), "05/03/2026");
   assert.equal(formatDate(Date.UTC(2026, 8, 24)), "24/09/2026");
+});
+
+test("validateDelivery: a valid date is accepted", () => {
+  const result = validateDelivery({ date: "2026-09-24" });
+  assert.deepEqual(result, { ok: true, date: "2026-09-24" });
+});
+
+test("validateDelivery: a missing date is rejected", () => {
+  const result = validateDelivery({});
+  assert.equal(result.ok, false);
+  assert.equal(typeof result.error, "string");
+  assert.ok(result.error.length > 0);
+});
+
+test("validateDelivery: a blank date is rejected", () => {
+  assert.equal(validateDelivery({ date: "" }).ok, false);
+  assert.equal(validateDelivery({ date: "   " }).ok, false);
+  assert.equal(validateDelivery({ date: null }).ok, false);
+  assert.equal(validateDelivery({ date: 20260924 }).ok, false);
+  assert.equal(validateDelivery(null).ok, false);
+});
+
+test("validateDelivery: a wrong format is rejected", () => {
+  assert.equal(validateDelivery({ date: "24/09/2026" }).ok, false);
+  assert.equal(validateDelivery({ date: "2026-9-24" }).ok, false);
+  assert.equal(validateDelivery({ date: "not-a-date" }).ok, false);
+  assert.equal(validateDelivery({ date: "2026-13-01" }).ok, false);
+  assert.equal(validateDelivery({ date: "2026-02-30" }).ok, false);
+});
+
+test("upsertDelivery: sets a new delivery for the pair", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [],
+  };
+  const updated = upsertDelivery(data, 1, 1, "2026-09-23");
+  assert.deepEqual(updated.deliveries, [
+    { studentId: 1, practiceId: 1, date: "2026-09-23" },
+  ]);
+  assert.deepEqual(updated.practices, data.practices);
+  assert.deepEqual(updated.students, data.students);
+});
+
+test("upsertDelivery: replaces an existing delivery for the pair", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const updated = upsertDelivery(data, 1, 1, "2026-09-30");
+  assert.equal(updated.deliveries.length, 2);
+  assert.deepEqual(updated.deliveries[0], {
+    studentId: 1,
+    practiceId: 1,
+    date: "2026-09-30",
+  });
+  // The other pair is untouched.
+  assert.deepEqual(updated.deliveries[1], {
+    studentId: 2,
+    practiceId: 1,
+    date: "2026-09-29",
+  });
+});
+
+test("upsertDelivery: does not mutate the input", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  upsertDelivery(data, 1, 1, "2026-09-30");
+  upsertDelivery(data, 2, 1, "2026-10-01");
+  assert.deepEqual(data, snapshot);
 });

@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { upsertDelivery, validateDelivery } from "./webs/lliuraments.js";
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "webs");
 const MAX_BODY_BYTES = 100 * 1024; // 100 kB
@@ -59,6 +60,29 @@ function sendError(res, status, message) {
   sendJson(res, status, { error: message });
 }
 
+// Read the request body as text, rejecting bodies larger than 100 kB.
+// The body is always drained so the connection stays healthy.
+// Returns null when the body is too large or could not be read.
+async function readBody(req) {
+  const chunks = [];
+  let size = 0;
+  let tooLarge = false;
+  try {
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        tooLarge = true;
+        continue;
+      }
+      chunks.push(chunk);
+    }
+  } catch {
+    return null;
+  }
+  if (tooLarge) return null;
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 // Serve a file from webs/. Returns false when the path escapes webs/
 // or the file does not exist.
 async function serveStatic(res, pathname) {
@@ -108,6 +132,24 @@ async function serveStatic(res, pathname) {
 }
 
 export function createServer(dataFile) {
+  // Writes are serialised through a one-slot promise chain, so two
+  // requests landing in the same tick cannot interleave a read-modify-write.
+  let writeQueue = Promise.resolve();
+
+  function enqueueWrite(task) {
+    const result = writeQueue.then(task, task);
+    writeQueue = result.catch(() => {});
+    return result;
+  }
+
+  // Write the whole file back on every change: first to a temporary
+  // file, then renamed, so no copy is kept in memory.
+  async function writeData(data) {
+    const tempFile = `${dataFile}.tmp`;
+    await fs.writeFile(tempFile, JSON.stringify(data, null, 2) + "\n", "utf8");
+    await fs.rename(tempFile, dataFile);
+  }
+
   return http.createServer(async (req, res) => {
     let pathname;
     try {
@@ -135,6 +177,65 @@ export function createServer(dataFile) {
         sendJson(res, 200, data);
       } catch {
         sendError(res, 500, "could not read data");
+      }
+      return;
+    }
+
+    // PUT /api/deliveries/:studentId/:practiceId — mark a delivery and
+    // correct its date. Body: { "date": "YYYY-MM-DD" }.
+    if (pathname.startsWith("/api/deliveries/")) {
+      if (req.method !== "PUT") {
+        sendError(res, 404, "not found");
+        return;
+      }
+      const segments = pathname.slice("/api/deliveries/".length).split("/");
+      if (
+        segments.length !== 2 ||
+        !/^\d+$/.test(segments[0]) ||
+        !/^\d+$/.test(segments[1])
+      ) {
+        sendError(res, 404, "not found");
+        return;
+      }
+      const studentId = Number(segments[0]);
+      const practiceId = Number(segments[1]);
+
+      const rawBody = await readBody(req);
+      if (rawBody === null) {
+        sendError(res, 400, "body too large");
+        return;
+      }
+      let body;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        sendError(res, 400, "invalid JSON body");
+        return;
+      }
+      const validation = validateDelivery(body);
+      if (!validation.ok) {
+        sendError(res, 400, validation.error);
+        return;
+      }
+
+      try {
+        const data = await readData(dataFile);
+        const student = data.students.find((s) => s.id === studentId);
+        const practice = data.practices.find((p) => p.id === practiceId);
+        if (!student || !practice) {
+          sendError(res, 404, "not found");
+          return;
+        }
+        const updated = upsertDelivery(
+          data,
+          studentId,
+          practiceId,
+          validation.date
+        );
+        await enqueueWrite(() => writeData(updated));
+        sendJson(res, 200, updated);
+      } catch {
+        sendError(res, 500, "could not save data");
       }
       return;
     }

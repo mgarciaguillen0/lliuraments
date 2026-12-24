@@ -133,5 +133,8 @@ Unknown path → `404`; malformed JSON body → `400`; id that does not exist �
 ## Tasks
 
 1:[done] T01 · Server and read-only grid — tasks/T01-server-and-grid.md
-2:[ready] T02 · Mark and correct a delivery — tasks/T02-mark-and-correct-a-delivery.md (depends on T01)
-3:[backlog] T03 · Undo a delivery — tasks/T03-undo-a-delivery.md (depends on T02)
+2:[done] T02 · Mark and correct a delivery — tasks/T02-mark-and-correct-a-delivery.md (depends on T01)
+3:[ready] T03 · Undo a delivery — tasks/T03-undo-a-delivery.md (depends on T02)
+4:[backlog] T04 · Manage students — tasks/T04-manage-students.md (depends on T03)
+5:[backlog] T05 · Manage practices — tasks/T05-manage-practices.md (depends on T04)
+6:[backlog] T06 · Polish it into a product — tasks/T06-polish-product.md (depends on T05)

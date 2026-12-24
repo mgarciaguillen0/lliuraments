@@ -15,8 +15,14 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const REAL_DATA_FILE = path.join(REPO_ROOT, "data", "lliuraments.json");
 
 const FIXTURE = {
-  practices: [{ id: 1, title: "Pràctica 1", dueDate: "2026-09-24" }],
-  students: [{ id: 1, name: "Ada Lovelace", group: "DAM-1" }],
+  practices: [
+    { id: 1, title: "Pràctica 1", dueDate: "2026-09-24" },
+    { id: 2, title: "Pràctica 2", dueDate: "2026-10-08" },
+  ],
+  students: [
+    { id: 1, name: "Ada Lovelace", group: "DAM-1" },
+    { id: 2, name: "Alan Turing", group: "DAM-1" },
+  ],
   deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
 };
 
@@ -42,6 +48,28 @@ async function withServer(run) {
     await run(baseUrl, port);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
+}
+
+// Start the server on port 0 with a fixed fixture (not a copy of the
+// real data) so the write tests are deterministic. The server is always
+// closed and the temporary file always removed afterwards.
+async function withFixtureServer(run) {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "lliuraments-api-"));
+  const tempData = path.join(tempDir, "lliuraments.json");
+  try {
+    await fs.writeFile(tempData, JSON.stringify(FIXTURE), "utf8");
+    const server = createServer(tempData);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      await run(baseUrl, tempData);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  } finally {
     await fs.rm(tempDir, { recursive: true, force: true });
   }
 }
@@ -131,5 +159,112 @@ test("paths that escape webs/ are rejected", async () => {
     const encoded = await rawGet(port, "/..%2fserver.js");
     assert.equal(encoded.status, 404);
     assert.deepEqual(JSON.parse(encoded.body), { error: "not found" });
+  });
+});
+
+test("PUT /api/deliveries marks a new delivery and responds 200 with the full updated data", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    // The pair (2, 2) has no delivery in the fixture: this marks it.
+    const response = await fetch(`${baseUrl}/api/deliveries/2/2`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: "2026-10-09" }),
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.ok(Array.isArray(data.practices));
+    assert.ok(Array.isArray(data.students));
+    assert.equal(data.deliveries.length, 2);
+    assert.ok(
+      data.deliveries.some(
+        (delivery) =>
+          delivery.studentId === 2 &&
+          delivery.practiceId === 2 &&
+          delivery.date === "2026-10-09"
+      )
+    );
+    // The change is on disk.
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.deliveries, data.deliveries);
+  });
+});
+
+test("PUT /api/deliveries corrects an existing date", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const response = await fetch(`${baseUrl}/api/deliveries/1/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: "2026-10-01" }),
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.deliveries.length, 1);
+    assert.deepEqual(data.deliveries[0], {
+      studentId: 1,
+      practiceId: 1,
+      date: "2026-10-01",
+    });
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.deliveries, data.deliveries);
+  });
+});
+
+test("PUT /api/deliveries responds 400 on a malformed body and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+
+    const cases = [
+      JSON.stringify({}), // missing date
+      JSON.stringify({ date: "" }), // blank date
+      JSON.stringify({ date: "   " }), // blank date with spaces
+      JSON.stringify({ date: "24/09/2026" }), // wrong format
+      JSON.stringify({ date: "2026-9-24" }), // wrong format
+      "{ not json", // malformed JSON
+    ];
+    for (const body of cases) {
+      const response = await fetch(`${baseUrl}/api/deliveries/1/1`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      assert.equal(response.status, 400);
+      const error = await response.json();
+      assert.equal(typeof error.error, "string");
+      assert.ok(error.error.length > 0);
+    }
+
+    // Nothing changed on disk.
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
+
+test("PUT /api/deliveries responds 404 when the studentId does not exist", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+    const response = await fetch(`${baseUrl}/api/deliveries/999/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: "2026-09-25" }),
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not found" });
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
+
+test("PUT /api/deliveries responds 404 when the practiceId does not exist", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+    const response = await fetch(`${baseUrl}/api/deliveries/1/999`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: "2026-09-25" }),
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not found" });
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
   });
 });

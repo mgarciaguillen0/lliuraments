@@ -15,11 +15,25 @@
     <main>
       <section class="card" id="grid-section" aria-live="polite">
         <h2>Graella de lliuraments</h2>
+        <p id="save-message" class="message message--error" role="alert" hidden></p>
         <div id="grid-container">
           <p class="message">Carregant dades...</p>
         </div>
       </section>
     </main>
+
+    <dialog id="delivery-dialog" aria-labelledby="delivery-dialog-title">
+      <form id="delivery-form">
+        <h2 id="delivery-dialog-title">Marcar lliurament</h2>
+        <p id="delivery-dialog-context" class="dialog-context"></p>
+        <label for="delivery-date">Data de lliurament</label>
+        <input type="date" id="delivery-date" name="date" required>
+        <div class="dialog-actions">
+          <button type="submit" id="delivery-save" class="button button--primary">Desa</button>
+          <button type="button" id="delivery-cancel" class="button">Cancel·la</button>
+        </div>
+      </form>
+    </dialog>
 
     <footer class="page-footer">
       <p>Lliuraments — seguiment de les pràctiques del curs</p>

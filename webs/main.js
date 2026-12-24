@@ -6,6 +6,8 @@ import {
   daysLeft,
   formatDate,
   parseDateUTC,
+  upsertDelivery,
+  validateDelivery,
 } from "./lliuraments.js";
 
 const STATUS_LABELS = {
@@ -15,6 +17,20 @@ const STATUS_LABELS = {
 };
 
 const container = document.getElementById("grid-container");
+const saveMessage = document.getElementById("save-message");
+const dialog = document.getElementById("delivery-dialog");
+const dialogForm = document.getElementById("delivery-form");
+const dialogTitle = document.getElementById("delivery-dialog-title");
+const dialogContext = document.getElementById("delivery-dialog-context");
+const dateInput = document.getElementById("delivery-date");
+const saveButton = document.getElementById("delivery-save");
+const cancelButton = document.getElementById("delivery-cancel");
+
+// The last snapshot received from the server. The page always repaints
+// from this, never from data written into the code or the HTML.
+let currentData = null;
+// The cell being marked or corrected: { studentId, practiceId }.
+let pendingCell = null;
 
 function todayString() {
   const now = new Date();
@@ -39,16 +55,20 @@ function makeStatusBadge(status) {
   return badge;
 }
 
-function makeCellButton(cell) {
+function makeCellButton(cell, studentName, practiceTitle) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "cell-button";
-  button.disabled = true; // read-only in this task
+  button.dataset.studentId = String(cell.studentId);
+  button.dataset.practiceId = String(cell.practiceId);
   button.setAttribute(
     "aria-label",
     `${STATUS_LABELS[cell.status] ?? cell.status}` +
       (cell.date ? `, ${formatDate(parseDateUTC(cell.date))}` : "")
   );
+  button.addEventListener("click", () => {
+    openDialog(cell, studentName, practiceTitle);
+  });
   button.appendChild(makeStatusBadge(cell.status));
   if (cell.date) {
     const date = document.createElement("span");
@@ -58,6 +78,104 @@ function makeCellButton(cell) {
   }
   return button;
 }
+
+// Open the mark/correct dialog for one cell. The title depends on the
+// current state: "Marcar lliurament" when pending, "Corregir lliurament"
+// when the cell already has a date.
+function openDialog(cell, studentName, practiceTitle) {
+  pendingCell = { studentId: cell.studentId, practiceId: cell.practiceId };
+  dialogTitle.textContent = cell.date
+    ? "Corregir lliurament"
+    : "Marcar lliurament";
+  dialogContext.textContent = `${studentName} — ${practiceTitle}`;
+  dateInput.value = cell.date ?? todayString();
+  dialog.showModal();
+  dateInput.focus();
+}
+
+// Focus the cell button of one (student, practice) pair after a repaint.
+function focusCell(studentId, practiceId) {
+  const button = container.querySelector(
+    `button.cell-button[data-student-id="${studentId}"][data-practice-id="${practiceId}"]`
+  );
+  if (button) button.focus();
+}
+
+function showSaveError() {
+  saveMessage.textContent = "No s'ha pogut desar el lliurament.";
+  saveMessage.hidden = false;
+}
+
+function hideSaveMessage() {
+  saveMessage.hidden = true;
+  saveMessage.textContent = "";
+}
+
+// Send the date to the server. On success the page repaints with the
+// data the server responds with; on failure the cell rolls back to the
+// previous snapshot and a visible message appears.
+async function saveDelivery() {
+  if (!pendingCell || !currentData) return;
+  const { studentId, practiceId } = pendingCell;
+
+  const validation = validateDelivery({ date: dateInput.value });
+  if (!validation.ok) {
+    showSaveError();
+    return;
+  }
+
+  const previousData = currentData;
+  // Optimistic repaint: the cell changes colour and letter at once.
+  currentData = upsertDelivery(
+    currentData,
+    studentId,
+    practiceId,
+    validation.date
+  );
+  renderGrid(currentData);
+  hideSaveMessage();
+
+  saveButton.disabled = true;
+  try {
+    const response = await fetch(
+      `./api/deliveries/${studentId}/${practiceId}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: validation.date }),
+      }
+    );
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    // Repaint with the full updated data the server responded with.
+    currentData = await response.json();
+    renderGrid(currentData);
+    hideSaveMessage();
+    dialog.close();
+  } catch {
+    // Roll the cell back to the previous snapshot.
+    currentData = previousData;
+    renderGrid(currentData);
+    showSaveError();
+  } finally {
+    saveButton.disabled = false;
+    focusCell(studentId, practiceId);
+  }
+}
+
+dialogForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  saveDelivery();
+});
+
+cancelButton.addEventListener("click", () => {
+  dialog.close();
+});
+
+dialog.addEventListener("close", () => {
+  pendingCell = null;
+});
 
 function makePracticeHeader(practice, today) {
   const th = document.createElement("th");
@@ -145,7 +263,7 @@ function renderGrid(data) {
         (column) => column.id === cell.practiceId
       );
       td.dataset.label = practice ? practice.title : "";
-      td.appendChild(makeCellButton(cell));
+      td.appendChild(makeCellButton(cell, row.name, practice ? practice.title : ""));
       tr.appendChild(td);
     }
 
@@ -223,6 +341,7 @@ async function load() {
       throw new Error(`HTTP ${response.status}`);
     }
     const data = await response.json();
+    currentData = data;
     renderGrid(data);
   } catch {
     showMessage("No s'han pogut carregar les dades.", true);
