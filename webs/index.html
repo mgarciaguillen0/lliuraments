@@ -20,6 +20,11 @@
           <p class="message">Carregant dades...</p>
         </div>
       </section>
+
+      <section class="card" id="students-section">
+        <h2>Estudiants</h2>
+        <button type="button" id="add-student" class="button button--primary">Afegeix estudiant</button>
+      </section>
     </main>
 
     <dialog id="delivery-dialog" aria-labelledby="delivery-dialog-title">
@@ -42,6 +47,29 @@
       <div class="dialog-actions">
         <button type="button" id="undo-confirm" class="button button--danger">Desmarcar</button>
         <button type="button" id="undo-cancel" class="button">Cancel·la</button>
+      </div>
+    </dialog>
+
+    <dialog id="student-dialog" aria-labelledby="student-dialog-title">
+      <form id="student-form">
+        <h2 id="student-dialog-title">Nou estudiant</h2>
+        <label for="student-name">Nom</label>
+        <input type="text" id="student-name" name="name" required>
+        <label for="student-group">Grup</label>
+        <input type="text" id="student-group" name="group" maxlength="40">
+        <div class="dialog-actions">
+          <button type="submit" id="student-save" class="button button--primary">Desa</button>
+          <button type="button" id="student-cancel" class="button">Cancel·la</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="student-delete-dialog" aria-labelledby="student-delete-dialog-title">
+      <h2 id="student-delete-dialog-title">Eliminar estudiant</h2>
+      <p id="student-delete-question" class="dialog-context"></p>
+      <div class="dialog-actions">
+        <button type="button" id="student-delete-confirm" class="button button--danger">Eliminar</button>
+        <button type="button" id="student-delete-cancel" class="button">Cancel·la</button>
       </div>
     </dialog>
 

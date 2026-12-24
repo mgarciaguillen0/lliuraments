@@ -2,13 +2,17 @@
 // module, and renders it. Data text is always inserted with textContent.
 
 import {
+  addStudent,
   buildViewModel,
   daysLeft,
   formatDate,
   parseDateUTC,
   removeDelivery,
+  removeStudent,
+  updateStudent,
   upsertDelivery,
   validateDelivery,
+  validateStudent,
 } from "./lliuraments.js";
 
 const STATUS_LABELS = {
@@ -31,6 +35,22 @@ const undoDialog = document.getElementById("undo-dialog");
 const undoQuestion = document.getElementById("undo-dialog-question");
 const undoConfirmButton = document.getElementById("undo-confirm");
 const undoCancelButton = document.getElementById("undo-cancel");
+const addStudentButton = document.getElementById("add-student");
+const studentDialog = document.getElementById("student-dialog");
+const studentForm = document.getElementById("student-form");
+const studentDialogTitle = document.getElementById("student-dialog-title");
+const studentNameInput = document.getElementById("student-name");
+const studentGroupInput = document.getElementById("student-group");
+const studentSaveButton = document.getElementById("student-save");
+const studentCancelButton = document.getElementById("student-cancel");
+const studentDeleteDialog = document.getElementById("student-delete-dialog");
+const studentDeleteQuestion = document.getElementById("student-delete-question");
+const studentDeleteConfirmButton = document.getElementById(
+  "student-delete-confirm"
+);
+const studentDeleteCancelButton = document.getElementById(
+  "student-delete-cancel"
+);
 
 // The last snapshot received from the server. The page always repaints
 // from this, never from data written into the code or the HTML.
@@ -40,6 +60,11 @@ let currentData = null;
 let pendingCell = null;
 // The cell being unmarked: { studentId, practiceId, studentName, practiceTitle }.
 let undoCell = null;
+// The student being edited: null when adding a new one, otherwise the
+// student object being edited.
+let editingStudent = null;
+// The student being deleted: { id, name }.
+let deletingStudent = null;
 
 function todayString() {
   const now = new Date();
@@ -234,6 +259,115 @@ async function confirmUndo() {
   }
 }
 
+// Open the student dialog. When student is null the dialog adds a new
+// student ("Nou estudiant"); otherwise it edits the given one
+// ("Edita estudiant") with its name and group pre-filled.
+function openStudentDialog(student) {
+  editingStudent = student;
+  studentDialogTitle.textContent = student
+    ? "Edita estudiant"
+    : "Nou estudiant";
+  studentNameInput.value = student ? student.name : "";
+  studentGroupInput.value = student ? student.group ?? "" : "";
+  studentDialog.showModal();
+  studentNameInput.focus();
+}
+
+// Send the student to the server. On success the page repaints with the
+// data the server responds with, so the grid gains or renames the row
+// immediately; on failure the grid stays unchanged and a visible message
+// appears.
+async function saveStudent() {
+  if (!currentData) return;
+
+  const validation = validateStudent({
+    name: studentNameInput.value,
+    group: studentGroupInput.value,
+  });
+  if (!validation.ok) {
+    showSaveError("No s'ha pogut desar l'estudiant.");
+    return;
+  }
+
+  const previousData = currentData;
+  const body = JSON.stringify({
+    name: validation.name,
+    group: validation.group,
+  });
+
+  studentSaveButton.disabled = true;
+  try {
+    const response = editingStudent
+      ? await fetch(`./api/students/${editingStudent.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body,
+        })
+      : await fetch("./api/students", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    // Repaint with the full updated data the server responded with.
+    currentData = await response.json();
+    renderGrid(currentData);
+    hideSaveMessage();
+    studentDialog.close();
+  } catch {
+    // Keep the grid as it was.
+    currentData = previousData;
+    renderGrid(currentData);
+    showSaveError("No s'ha pogut desar l'estudiant.");
+  } finally {
+    studentSaveButton.disabled = false;
+  }
+}
+
+// Open the delete confirmation dialog for a student. The question names
+// the student, for example: "Eliminar Ada Lovelace?"
+function openStudentDeleteDialog(student) {
+  deletingStudent = { id: student.id, name: student.name };
+  studentDeleteQuestion.textContent = `Eliminar ${student.name}?`;
+  studentDeleteDialog.showModal();
+  studentDeleteConfirmButton.focus();
+}
+
+// Send the deletion to the server. On success the page repaints with the
+// data the server responds with, so the row and that student's deliveries
+// disappear from the totals immediately; on failure the grid stays
+// unchanged and a visible message appears.
+async function confirmStudentDelete() {
+  if (!deletingStudent || !currentData) return;
+  const { id } = deletingStudent;
+
+  const previousData = currentData;
+
+  studentDeleteConfirmButton.disabled = true;
+  try {
+    const response = await fetch(`./api/students/${id}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    // Repaint with the full updated data the server responded with.
+    currentData = await response.json();
+    renderGrid(currentData);
+    hideSaveMessage();
+    studentDeleteDialog.close();
+  } catch {
+    // Keep the grid as it was.
+    currentData = previousData;
+    renderGrid(currentData);
+    showSaveError("No s'ha pogut eliminar l'estudiant.");
+  } finally {
+    studentDeleteConfirmButton.disabled = false;
+  }
+}
+
 dialogForm.addEventListener("submit", (event) => {
   event.preventDefault();
   saveDelivery();
@@ -268,6 +402,35 @@ undoDialog.addEventListener("close", () => {
   undoCell = null;
 });
 
+addStudentButton.addEventListener("click", () => {
+  openStudentDialog(null);
+});
+
+studentForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  saveStudent();
+});
+
+studentCancelButton.addEventListener("click", () => {
+  studentDialog.close();
+});
+
+studentDialog.addEventListener("close", () => {
+  editingStudent = null;
+});
+
+studentDeleteConfirmButton.addEventListener("click", () => {
+  confirmStudentDelete();
+});
+
+studentDeleteCancelButton.addEventListener("click", () => {
+  studentDeleteDialog.close();
+});
+
+studentDeleteDialog.addEventListener("close", () => {
+  deletingStudent = null;
+});
+
 function makePracticeHeader(practice, today) {
   const th = document.createElement("th");
   th.scope = "col";
@@ -296,6 +459,33 @@ function makePracticeHeader(practice, today) {
   meta.textContent = countdown ? `${due} · ${countdown}` : due;
   th.appendChild(meta);
   return th;
+}
+
+// Small text-only actions for a student row: "Edita" opens the edit
+// dialog, "Elimina" opens the delete confirmation dialog.
+function makeRowActions(student) {
+  const actions = document.createElement("span");
+  actions.className = "row-actions";
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.className = "row-action";
+  editButton.textContent = "Edita";
+  editButton.addEventListener("click", () => {
+    openStudentDialog(student);
+  });
+  actions.appendChild(editButton);
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "row-action row-action--danger";
+  deleteButton.textContent = "Elimina";
+  deleteButton.addEventListener("click", () => {
+    openStudentDeleteDialog(student);
+  });
+  actions.appendChild(deleteButton);
+
+  return actions;
 }
 
 function renderGrid(data) {
@@ -346,6 +536,7 @@ function renderGrid(data) {
     name.scope = "row";
     name.className = "row-student";
     name.textContent = row.name;
+    name.appendChild(makeRowActions(row));
     tr.appendChild(name);
 
     for (const cell of row.cells) {

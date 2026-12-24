@@ -9,9 +9,13 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  addStudent,
   removeDelivery,
+  removeStudent,
+  updateStudent,
   upsertDelivery,
   validateDelivery,
+  validateStudent,
 } from "./webs/lliuraments.js";
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "webs");
@@ -181,6 +185,86 @@ export function createServer(dataFile) {
         sendJson(res, 200, data);
       } catch {
         sendError(res, 500, "could not read data");
+      }
+      return;
+    }
+
+    // POST /api/students — add a student. Body: { "name": "…", "group": "…" }.
+    // PUT /api/students/:id — update a student. Body: { "name": "…", "group": "…" }.
+    // DELETE /api/students/:id — remove the student and every delivery
+    // whose studentId is that id.
+    if (
+      pathname === "/api/students" ||
+      /^\/api\/students\/\d+$/.test(pathname)
+    ) {
+      const isCollection = pathname === "/api/students";
+      const id = isCollection
+        ? null
+        : Number(pathname.slice("/api/students/".length));
+
+      if (isCollection && req.method !== "POST") {
+        sendError(res, 404, "not found");
+        return;
+      }
+      if (!isCollection && req.method !== "PUT" && req.method !== "DELETE") {
+        sendError(res, 404, "not found");
+        return;
+      }
+
+      // DELETE: remove the student and cascade-delete their deliveries.
+      // A studentId that does not resolve responds 404 and nothing
+      // changes on disk.
+      if (!isCollection && req.method === "DELETE") {
+        try {
+          const data = await readData(dataFile);
+          const exists = data.students.some((student) => student.id === id);
+          if (!exists) {
+            sendError(res, 404, "not found");
+            return;
+          }
+          const updated = removeStudent(data, id);
+          await enqueueWrite(() => writeData(updated));
+          sendJson(res, 200, updated);
+        } catch {
+          sendError(res, 500, "could not save data");
+        }
+        return;
+      }
+
+      const rawBody = await readBody(req);
+      if (rawBody === null) {
+        sendError(res, 400, "body too large");
+        return;
+      }
+      let body;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        sendError(res, 400, "invalid JSON body");
+        return;
+      }
+      const validation = validateStudent(body);
+      if (!validation.ok) {
+        sendError(res, 400, validation.error);
+        return;
+      }
+
+      try {
+        const data = await readData(dataFile);
+        if (!isCollection) {
+          const exists = data.students.some((student) => student.id === id);
+          if (!exists) {
+            sendError(res, 404, "not found");
+            return;
+          }
+        }
+        const updated = isCollection
+          ? addStudent(data, validation.name, validation.group)
+          : updateStudent(data, id, validation.name, validation.group);
+        await enqueueWrite(() => writeData(updated));
+        sendJson(res, 200, updated);
+      } catch {
+        sendError(res, 500, "could not save data");
       }
       return;
     }

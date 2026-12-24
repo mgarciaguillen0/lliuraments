@@ -115,6 +115,87 @@ export function removeDelivery(data, studentId, practiceId) {
   };
 }
 
+// Validate the body of a student: body.name must be a non-blank string
+// and body.group must be absent or a string no longer than 40 characters.
+// Returns { ok: true, name, group } when valid (group is "" when absent),
+// { ok: false, error } otherwise.
+export function validateStudent(body) {
+  if (!body || typeof body !== "object") {
+    return { ok: false, error: "name is required" };
+  }
+  const name = body.name;
+  if (typeof name !== "string" || name.trim() === "") {
+    return { ok: false, error: "name is required" };
+  }
+  const group = body.group;
+  if (group === undefined || group === null) {
+    return { ok: true, name: name.trim(), group: "" };
+  }
+  if (typeof group !== "string") {
+    return { ok: false, error: "group must be a string" };
+  }
+  if (group.length > 40) {
+    return { ok: false, error: "group must be at most 40 characters" };
+  }
+  return { ok: true, name: name.trim(), group };
+}
+
+// Append a student with the next id. Returns new data; never mutates
+// the input.
+export function addStudent(data, name, group) {
+  const students = Array.isArray(data.students) ? data.students : [];
+  const id = nextId(students);
+  return {
+    practices: Array.isArray(data.practices) ? [...data.practices] : [],
+    students: [...students.map((student) => ({ ...student })), { id, name, group }],
+    deliveries: Array.isArray(data.deliveries)
+      ? data.deliveries.map((delivery) => ({ ...delivery }))
+      : [],
+  };
+}
+
+// Replace the name and group of the student with the given id. When the
+// id does not exist, the data is returned unchanged. Returns new data;
+// never mutates the input.
+export function updateStudent(data, id, name, group) {
+  const students = Array.isArray(data.students) ? data.students : [];
+  const index = students.findIndex((student) => student.id === id);
+  if (index < 0) {
+    return {
+      practices: Array.isArray(data.practices) ? [...data.practices] : [],
+      students: students.map((student) => ({ ...student })),
+      deliveries: Array.isArray(data.deliveries)
+        ? data.deliveries.map((delivery) => ({ ...delivery }))
+        : [],
+    };
+  }
+  const nextStudents = students.map((student) => ({ ...student }));
+  nextStudents[index] = { ...nextStudents[index], name, group };
+  return {
+    practices: Array.isArray(data.practices) ? [...data.practices] : [],
+    students: nextStudents,
+    deliveries: Array.isArray(data.deliveries)
+      ? data.deliveries.map((delivery) => ({ ...delivery }))
+      : [],
+  };
+}
+
+// Remove the student with the given id and every delivery whose
+// studentId is that id. Returns new data; never mutates the input.
+export function removeStudent(data, id) {
+  const students = Array.isArray(data.students) ? data.students : [];
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+  return {
+    practices: Array.isArray(data.practices) ? [...data.practices] : [],
+    students: students
+      .filter((student) => student.id !== id)
+      .map((student) => ({ ...student })),
+    deliveries: deliveries
+      .filter((delivery) => delivery.studentId !== id)
+      .map((delivery) => ({ ...delivery })),
+  };
+}
+
 // Max(id) + 1 over the list, or 1 when the list is empty.
 export function nextId(list) {
   let max = 0;

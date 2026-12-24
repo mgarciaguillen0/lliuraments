@@ -13,6 +13,10 @@ import {
   validateDelivery,
   upsertDelivery,
   removeDelivery,
+  validateStudent,
+  addStudent,
+  updateStudent,
+  removeStudent,
 } from "../webs/lliuraments.js";
 
 test("statusOf: on-time when the delivery is before the due date", () => {
@@ -283,5 +287,154 @@ test("removeDelivery: does not mutate the input", () => {
   const snapshot = JSON.parse(JSON.stringify(data));
   removeDelivery(data, 1, 1);
   removeDelivery(data, 2, 2);
+  assert.deepEqual(data, snapshot);
+});
+
+test("validateStudent: a valid name and group are accepted", () => {
+  const result = validateStudent({ name: "Ada Lovelace", group: "DAM-1" });
+  assert.deepEqual(result, {
+    ok: true,
+    name: "Ada Lovelace",
+    group: "DAM-1",
+  });
+});
+
+test("validateStudent: an absent group becomes an empty string", () => {
+  const result = validateStudent({ name: "Ada Lovelace" });
+  assert.deepEqual(result, { ok: true, name: "Ada Lovelace", group: "" });
+});
+
+test("validateStudent: a missing name is rejected", () => {
+  const result = validateStudent({ group: "DAM-1" });
+  assert.equal(result.ok, false);
+  assert.equal(typeof result.error, "string");
+  assert.ok(result.error.length > 0);
+});
+
+test("validateStudent: a blank name is rejected", () => {
+  assert.equal(validateStudent({ name: "" }).ok, false);
+  assert.equal(validateStudent({ name: "   " }).ok, false);
+  assert.equal(validateStudent({ name: null }).ok, false);
+  assert.equal(validateStudent({ name: 42 }).ok, false);
+  assert.equal(validateStudent(null).ok, false);
+});
+
+test("validateStudent: a group longer than 40 characters is rejected", () => {
+  assert.equal(validateStudent({ name: "Ada", group: "a".repeat(41) }).ok, false);
+  // Exactly 40 characters is accepted.
+  const result = validateStudent({ name: "Ada", group: "a".repeat(40) });
+  assert.deepEqual(result, { ok: true, name: "Ada", group: "a".repeat(40) });
+});
+
+test("addStudent: appends the student with the next id", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 3, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [],
+  };
+  const updated = addStudent(data, "Grace Hopper", "DAM-2");
+  assert.equal(updated.students.length, 3);
+  assert.deepEqual(updated.students[2], {
+    id: 4,
+    name: "Grace Hopper",
+    group: "DAM-2",
+  });
+  assert.deepEqual(updated.practices, data.practices);
+  assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("addStudent: does not mutate the input", () => {
+  const data = {
+    practices: [],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  addStudent(data, "Grace Hopper", "DAM-2");
+  assert.deepEqual(data, snapshot);
+});
+
+test("updateStudent: replaces the name and group of the matching student", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const updated = updateStudent(data, 1, "Ada Lovelace", "DAM-2");
+  assert.deepEqual(updated.students[0], {
+    id: 1,
+    name: "Ada Lovelace",
+    group: "DAM-2",
+  });
+  // The other student is untouched.
+  assert.deepEqual(updated.students[1], { id: 2, name: "Alan", group: "DAM-1" });
+  assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("updateStudent: leaves the data unchanged when the id does not exist", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const updated = updateStudent(data, 999, "Grace Hopper", "DAM-2");
+  assert.deepEqual(updated.students, data.students);
+  assert.deepEqual(updated.practices, data.practices);
+  assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("updateStudent: does not mutate the input", () => {
+  const data = {
+    practices: [],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  updateStudent(data, 1, "Ada Lovelace", "DAM-2");
+  updateStudent(data, 999, "Grace Hopper", "DAM-2");
+  assert.deepEqual(data, snapshot);
+});
+
+test("removeStudent: removes the student and its deliveries", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const updated = removeStudent(data, 1);
+  assert.deepEqual(updated.students, [{ id: 2, name: "Alan", group: "DAM-1" }]);
+  assert.deepEqual(updated.deliveries, [
+    { studentId: 2, practiceId: 1, date: "2026-09-29" },
+  ]);
+  assert.deepEqual(updated.practices, data.practices);
+});
+
+test("removeStudent: does not mutate the input", () => {
+  const data = {
+    practices: [],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  removeStudent(data, 1);
+  removeStudent(data, 999);
   assert.deepEqual(data, snapshot);
 });

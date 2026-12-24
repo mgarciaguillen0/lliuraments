@@ -250,6 +250,44 @@ button.cell-button:focus-visible {
   white-space: nowrap;
 }
 
+/* Row actions: small text-only buttons next to the student name */
+
+.row-actions {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+}
+
+button.row-action {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+button.row-action:hover {
+  background-color: var(--color-bg);
+}
+
+button.row-action:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+button.row-action--danger {
+  color: #b91c1c;
+}
+
+button.row-action--danger:hover {
+  background-color: var(--color-late-bg);
+}
+
 /* Save message above the grid */
 
 #save-message {
@@ -303,9 +341,10 @@ button.cell-button:focus-visible {
   border-color: #991b1b;
 }
 
-/* Mark/correct delivery dialog */
+/* Mark/correct delivery dialog and student dialog */
 
-#delivery-dialog {
+#delivery-dialog,
+#student-dialog {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: var(--space-4);
@@ -315,11 +354,13 @@ button.cell-button:focus-visible {
   color: var(--color-text);
 }
 
-#delivery-dialog::backdrop {
+#delivery-dialog::backdrop,
+#student-dialog::backdrop {
   background-color: rgb(17 24 39 / 0.5);
 }
 
-#delivery-dialog h2 {
+#delivery-dialog h2,
+#student-dialog h2 {
   margin: 0 0 var(--space-1);
   font-size: 1.25rem;
   font-weight: 600;
@@ -331,13 +372,16 @@ button.cell-button:focus-visible {
   font-size: 0.875rem;
 }
 
-#delivery-form label {
+#delivery-form label,
+#student-form label {
   display: block;
   margin-bottom: var(--space-1);
   font-weight: 600;
 }
 
-#delivery-date {
+#delivery-date,
+#student-name,
+#student-group {
   display: block;
   width: 100%;
   padding: var(--space-2);
@@ -348,7 +392,14 @@ button.cell-button:focus-visible {
   background-color: var(--color-surface);
 }
 
-#delivery-date:focus-visible {
+#student-name,
+#student-group {
+  margin-bottom: var(--space-3);
+}
+
+#delivery-date:focus-visible,
+#student-name:focus-visible,
+#student-group:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

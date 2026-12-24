@@ -329,3 +329,180 @@ test("DELETE /api/deliveries responds 404 on an already-deleted delivery and cha
     assert.equal(afterSecond, afterFirst);
   });
 });
+
+test("POST /api/students adds a student with the next id and responds 200 with the full updated data", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const response = await fetch(`${baseUrl}/api/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Grace Hopper", group: "DAM-2" }),
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.ok(Array.isArray(data.practices));
+    assert.ok(Array.isArray(data.students));
+    assert.equal(data.students.length, 3);
+    const added = data.students.find((s) => s.name === "Grace Hopper");
+    assert.ok(added);
+    assert.equal(added.id, 3);
+    assert.equal(added.group, "DAM-2");
+    // The change is on disk.
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.students, data.students);
+  });
+});
+
+test("POST /api/students accepts a body without a group", async () => {
+  await withFixtureServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Grace Hopper" }),
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    const added = data.students.find((s) => s.name === "Grace Hopper");
+    assert.ok(added);
+    assert.equal(added.group, "");
+  });
+});
+
+test("POST /api/students responds 400 on invalid bodies and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+
+    const cases = [
+      JSON.stringify({}), // missing name
+      JSON.stringify({ name: "" }), // blank name
+      JSON.stringify({ name: "   " }), // blank name with spaces
+      JSON.stringify({ name: "Ada", group: "a".repeat(41) }), // group too long
+      "{ not json", // malformed JSON
+    ];
+    for (const body of cases) {
+      const response = await fetch(`${baseUrl}/api/students`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      assert.equal(response.status, 400);
+      const error = await response.json();
+      assert.equal(typeof error.error, "string");
+      assert.ok(error.error.length > 0);
+    }
+
+    // Nothing changed on disk.
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
+
+test("PUT /api/students/:id updates the student and responds 200 with the full updated data", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const response = await fetch(`${baseUrl}/api/students/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Ada Lovelace", group: "DAM-2" }),
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.students.length, 2);
+    const updated = data.students.find((s) => s.id === 1);
+    assert.ok(updated);
+    assert.equal(updated.name, "Ada Lovelace");
+    assert.equal(updated.group, "DAM-2");
+    // The other student is untouched.
+    const other = data.students.find((s) => s.id === 2);
+    assert.deepEqual(other, { id: 2, name: "Alan Turing", group: "DAM-1" });
+    // The change is on disk.
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.students, data.students);
+  });
+});
+
+test("PUT /api/students/:id responds 400 on invalid bodies and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+
+    const cases = [
+      JSON.stringify({}), // missing name
+      JSON.stringify({ name: "   " }), // blank name
+      JSON.stringify({ name: "Ada", group: "a".repeat(41) }), // group too long
+      "{ not json", // malformed JSON
+    ];
+    for (const body of cases) {
+      const response = await fetch(`${baseUrl}/api/students/1`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      assert.equal(response.status, 400);
+      const error = await response.json();
+      assert.equal(typeof error.error, "string");
+      assert.ok(error.error.length > 0);
+    }
+
+    // Nothing changed on disk.
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
+
+test("PUT /api/students/:id responds 404 when the id does not exist and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+    const response = await fetch(`${baseUrl}/api/students/999`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Grace Hopper", group: "DAM-2" }),
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not found" });
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
+
+test("DELETE /api/students/:id removes the student and cascades their deliveries", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    // Give student 2 a delivery so the cascade is observable.
+    const marked = await fetch(`${baseUrl}/api/deliveries/2/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: "2026-09-25" }),
+    });
+    assert.equal(marked.status, 200);
+
+    const response = await fetch(`${baseUrl}/api/students/1`, {
+      method: "DELETE",
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.ok(Array.isArray(data.practices));
+    // Student 1 is gone; student 2 remains.
+    assert.deepEqual(
+      data.students.map((s) => s.id),
+      [2]
+    );
+    // The delivery of student 1 is gone; the one of student 2 remains.
+    assert.deepEqual(data.deliveries, [
+      { studentId: 2, practiceId: 1, date: "2026-09-25" },
+    ]);
+    // The change is on disk.
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.students, data.students);
+    assert.deepEqual(onDisk.deliveries, data.deliveries);
+  });
+});
+
+test("DELETE /api/students/:id responds 404 when the id does not exist and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+    const response = await fetch(`${baseUrl}/api/students/999`, {
+      method: "DELETE",
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not found" });
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
