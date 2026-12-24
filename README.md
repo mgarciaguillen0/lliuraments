@@ -1,46 +1,128 @@
-# T1 · Projecte «Lliuraments»
+# Lliuraments
 
-> Enunciat de la tasca de la sessió 01. La teoria i la pràctica són a [01 - Agents IA i OpenCode](../teoria/01%20-%20Agents%20IA%20i%20OpenCode.md): els apartats i les seccions que se citen aquí són d'aquests apunts.
+**Lliuraments** és una aplicació web perquè un docent porti el seguiment de
+les pràctiques que han lliurat els seus alumnes. Mostra una graella única:
+una fila per estudiant i una columna per pràctica, i cada cel·la respon, d'un
+cop d'ull, si l'estudiant ha lliurat la pràctica a temps, si l'ha lliurada
+tard o si la té pendent.
 
-Al llarg del curs construirem, sessió a sessió, un mateix projecte: **Lliuraments**, una aplicació web i una eina de línia de comandes perquè un docent porti el seguiment de les pràctiques que han lliurat els seus alumnes. És una eina per a un sol usuari, sense login: un servidor petit de Node desa les dades en un JSON. Cada sessió hi afegeix una tasca petita; el [projecte final](../teoria/Projecte%20final.md) és un PDF que les recull totes, amb la teva valoració del curs.
+Què hi pots fer:
 
-**Objectiu:** repositori preparat i projecte planificat.
+- **Marcar i corregir lliuraments**: clica qualsevol cel·la, tria la data de
+  lliurament i la cel·la es bloqueja; pots corregir la data més tard desde
+  el mateix diàleg.
+- **Desmarcar un lliurament** amb un diàleg de confirmació que nomena
+  l'estudiant i la pràctica.
+- **Gestionar estudiants** (afegeix, edita i elimina) i **pràctiques** (títol
+  i data límit); en eliminar-ne un, se'n supimeixen també els lliuraments
+  associats.
+- **Veure resumos**: per estudiant, quantes pràctiques té lliurades a temps,
+  tardes i pendents; per pràctica, el percentatge de lliurament i els dies
+  que falten per a la data límit.
+- **Filtrar per grup**, canviar entre tema clar i fosc, i treballar còmodament
+  al mòbil o només amb teclat.
 
-1. Crea a GitHub un repositori nou i buit `lliuraments`, clona'l i obre-hi OpenCode (apartat 17).
+## Requisits
 
-   ```text
-   Crea un .gitignore per a aquest projecte que ignori .secrets/, keys.env, *.env, node_modules/ i .DS_Store. Després fes-ne commit amb el missatge "chore: add .gitignore" i fes push.
-   ```
+- **Node.js** (qualsevol versió recent). No cal instal·lar cap dependència:
+  el projecte només fa servir mòduls integrats de Node.
 
-2. Si encara no tens el servidor IETI configurat, executa'n l'script (apartat 10): és global i només cal fer-ho un cop. Crea el `.gitignore` amb el prompt de l'apartat 17. Després, amb OpenCode obert a l'arrel del projecte `lliuraments` i l'agent **`build`**, executa aquest prompt:
-   ```text
-   Crea un arxiu opencode.json en aquest projecte amb "$schema": "https://opencode.ai/config.json", "default_agent": "build" i una regla a "permissions" que demani confirmació abans de fer git push: { "action": "shell", "resource": "git push *", "effect": "ask" }.
-   No hi afegeixis res més: el model i el servidor IETI ja són a la meva configuració global d'OpenCode.
-   ```
+## Com engegar l'aplicació
 
-   Obre l'`opencode.json` i comprova que només hi ha `$schema`, `default_agent` i `permissions` (apartat 11).
+```sh
+npm start
+```
 
-3. Amb OpenCode obert a l'arrel del projecte `lliuraments` i l'agent **`plan`**, executa aquest prompt:
-   ```text
-   Vull fer "Lliuraments": una aplicació web perquè un docent porti el seguiment de les pràctiques del seu grup. Mostra una taula amb una fila per alumne i una columna per pràctica, i a cada cel·la si l'alumne l'ha lliurada, si ho ha fet tard o si la té pendent. El docent marca un lliurament indicant-ne la data; un cop marcat queda bloquejat, i només es pot desfer amb un botó que demana confirmació. També pot afegir, canviar i esborrar alumnes i pràctiques. La taula mostra, per a cada alumne, quantes pràctiques té lliurades, tard i pendents, i per a cada pràctica, el percentatge de lliurament i els dies que falten per a la data límit. És una eina per a un sol usuari, que s'executa a l'ordinador del docent: no té login.
-   Tecnologia: HTML, CSS i JavaScript sense cap dependència ni pas de compilació, i un servidor petit de Node (només els mòduls node:http i node:fs) a server.js, a l'arrel del repositori, que serveix la web i una API JSON sota /api, i desa les dades a data/lliuraments.json. Tota la web va a la carpeta webs/. La lògica ha d'estar separada de la pàgina i del servidor perquè es pugui provar amb proves automàtiques, sense instal·lar res: amb el test runner que ja porta Node. S'engega amb npm start i s'obre a http://localhost:3000. Les dades tenen tres llistes: practices (id, title, dueDate), students (id, name, group) i deliveries (studentId, practiceId, date). Els id són números enters (1, 2, 3…) i les dates tenen el format AAAA-MM-DD. Ha de tenir l'aspecte d'un producte acabat: disseny net, adaptat a mòbil i accessible. Els noms de fitxers, carpetes i funcions, i les claus JSON, en anglès.
-   Fes-ne el pla amb: objectiu, estructura de carpetes, model de dades, API, estratègia de proves (què es prova automàticament i què es revisa a mà) i una llista numerada de sis funcionalitats petites, en l'ordre en què s'han de construir. Cada funcionalitat és una frase que diu què podrà veure o fer el docent quan estigui acabada; la primera només engega el servidor i mostra la taula, sense poder editar res, i entre totes sis han de cobrir tot el que he descrit. Escriu el pla en anglès. No implementis res.
-   ```
+El servidor escolta a `http://localhost:3000` i obre el navegador
+automàticament (a Windows). Pots canviar el port amb la variable d'entorn
+`PORT`.
 
-   L'agent `plan` no modifica el projecte: el pla queda a la conversa, no en cap arxiu del repositori. Llegeix-lo i demana-li els canvis que calguin.
+## Com executar les proves
 
-4. Sense sortir d'OpenCode, canvia a l'agent **`build`** amb MAJ + TAB, a la mateixa conversa, i executa aquest prompt per desar el pla:
-   ```text
-   Desa el pla que acabes de fer a PLAN.md, a l'arrel d'aquest projecte, sense canviar-ne el contingut. No implementis res més.
-   ```
+```sh
+npm test
+```
 
-   Comprova que `PLAN.md` és a l'arrel de `lliuraments` i té les sis parts.
+Executa `node --test`, que descobreix els arxius de prova de `tests/`: les
+proves de la lògica pura (`tests/lliuraments.test.mjs`) i les de l'API
+(`tests/api.test.mjs`). No cal tenir el servidor en marxa.
 
-5. Encara amb OpenCode obert a l'arrel del projecte `lliuraments` i l'agent **`build`**, executa aquest prompt per crear les dades:
-   ```text
-   Crea data/lliuraments.json amb dades inventades, seguint el model de dades de PLAN.md: 3 pràctiques a practices (id, title, dueDate), 5 alumnes a students (id, name, group) i una llista de lliuraments a deliveries (studentId, practiceId, date). Els id són números enters (1, 2, 3…) i les dates tenen el format AAAA-MM-DD. Inclou algun lliurament fora de termini i alguna pràctica no lliurada.
-   ```
+## Estructura de carpetes
 
-6. Amb OpenCode obert a l'arrel del projecte `lliuraments`, demana a l'agent el commit, l'etiqueta `t1` i el push (apartat 17). Abans del push, OpenCode t'ha de demanar confirmació: és la regla de `permissions` del pas 2.
+```text
+lliuraments/
+├── server.js        Servidor Node (http + fs): arxius estàtics + API /api
+├── package.json     Scripts (start, test); zero dependències
+├── webs/            La web: index.html, styles.css, main.js (DOM) i
+│                    lliuraments.js (lògica pura, sense DOM)
+├── data/            lliuraments.json, l'únic fitxer de dades (ignorat per git)
+├── tests/           Proves amb node:test i node:assert
+├── tasks/           Un arxiu Markdown per tasca
+├── PLAN.md          El pla d'implementació; la secció ## Tasks en registra
+│                    l'ordre i l'estat
+├── .agents/         L'arnès d'agents: agents/, commands/ i skills/
+├── opencode.json    Configuració del projecte (agent per defecte i permisos)
+└── AGENTS.md        Les regles del projecte (vegeu més avall)
+```
 
-**Lliurable:** enllaç a l'etiqueta `t1` del repositori `lliuraments`, amb `opencode.json`, `.gitignore`, `PLAN.md` i `data/lliuraments.json`.
+## On es desen les dades
+
+Totes les dades viuen en un únic fitxer, `data/lliuraments.json`, que l'aplicació
+llegeix i escriu a cada canvi. El fitxer està al `.gitignore`: les dades
+reals dels alumnes no han d'arribar mai a git. Si el fitxer no existeix,
+l'aplicació arrenca amb dades buides.
+
+El format té tres llistes germanes:
+
+```json
+{
+  "practices": [
+    { "id": 1, "title": "Pràctica 1", "dueDate": "2026-09-24" }
+  ],
+  "students": [
+    { "id": 1, "name": "Ada Lovelace", "group": "DAM-1" }
+  ],
+  "deliveries": [
+    { "studentId": 1, "practiceId": 1, "date": "2026-09-23" }
+  ]
+}
+```
+
+- Els `id` són números enters i les dates tenen el format `AAAA-MM-DD`.
+- Un lliurament s'identifica pel parell `(studentId, practiceId)`: només hi
+  pot haver-hi un lliurament per estudiant i pràctica.
+- Una pràctica lliurada abans de la data límit compta com a *a temps*; un
+  lliurament posterior a la data límit compta com a *tard*, encara que el
+  docent el marqui més endavant.
+
+## Rutes de l'API
+
+Totes les rutes responen JSON. Cada escriptura correcta respon `200` amb
+totes les dades actualitzades; els errors responen `400` o `404` amb
+`{ "error": "…" }`. Els cossos de petició de més de 100 kB es rebutgen.
+
+| Mètode | Ruta | Comportament |
+|---|---|---|
+| GET | `/api/data` | El snapshot complet: `{ practices, students, deliveries }` |
+| POST | `/api/students` | Afegeix un estudiant: `{ name, group }` |
+| PUT | `/api/students/:id` | Actualitza un estudiant: `{ name, group }` |
+| DELETE | `/api/students/:id` | Elimina l'estudiant i els seus lliuraments |
+| POST | `/api/practices` | Afegeix una pràctica: `{ title, dueDate }` |
+| PUT | `/api/practices/:id` | Actualitza una pràctica: `{ title, dueDate }` |
+| DELETE | `/api/practices/:id` | Elimina la pràctica i els seus lliuraments |
+| PUT | `/api/deliveries/:studentId/:practiceId` | Marca o corregeix un lliurament: `{ date }` |
+| DELETE | `/api/deliveries/:studentId/:practiceId` | Desmarca un lliurament |
+
+## Avís: eina per a un sol usuari
+
+Lliuraments és una eina per a **un sol usuari**, **sense login**: s'executa a
+l'ordinador del docent, amb un únic fitxer de dades local. No té comptes,
+sessions ni núvol, i **no està pensada per publicar-se a internet amb dades
+reals d'alumnes**. Per això `data/lliuraments.json` està ignorat per git:
+les dades personals reals d'alumnes no han d'entrar mai al repositori.
+
+## Desenvolupament amb agents
+
+Aquest projecte es desenvolupa amb agents d'OpenCode: les regles de l'arnès
+(agents, comandes, estils i validació) són a [`AGENTS.md`](AGENTS.md), el pla
+d'implementació a [`PLAN.md`](PLAN.md) i les tasques, a `tasks/`.

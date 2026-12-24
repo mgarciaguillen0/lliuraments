@@ -1,13 +1,13 @@
 # Lliuraments — OpenCode harness
 
 This file documents how the OpenCode harness for this project works: when the
-task flow runs, how tasks are tracked, which agents and skills are involved, the
-project layout, the validation rules, and the language rules.
+task flow runs, how tasks are tracked, which agents, commands and skills are
+involved, the project layout, the validation rules, and the language rules.
 
 ## When the task flow runs
 
-The task flow runs **only** when you invoke `/next-task` or explicitly ask to
-continue developing tasks.
+The task flow runs **only** when you invoke `/next-task` or `/run-tasks`, or
+explicitly ask to continue developing tasks.
 
 For normal prompts — greetings, questions, debugging, or any other request that
 is not about advancing the task list — respond normally and do **not** touch the
@@ -28,7 +28,8 @@ is not about advancing the task list — respond normally and do **not** touch t
 
 ## The /next-task command
 
-`/next-task` runs exactly one task:
+`/next-task` is defined in `.agents/commands/next-task.md` and runs exactly
+one task:
 
 1. It picks the highest-priority `[ready]` task (the lowest `N`).
 2. It implements only that task.
@@ -37,6 +38,21 @@ is not about advancing the task list — respond normally and do **not** touch t
 5. It makes one commit for the task.
 
 It never works on more than one task in a single run.
+
+## The /run-tasks command
+
+`/run-tasks`, defined in `.agents/commands/run-tasks.md`, runs the
+`/next-task` workflow in a loop, one task per cycle:
+
+1. It repeats `/next-task` without changing or duplicating its rules.
+2. It stops when there are no `[ready]` tasks, as soon as a cycle fails, or
+   after the number of completed tasks given as argument (10 if no number is
+   given).
+3. It re-reads `PLAN.md` before and after every cycle.
+4. At the end it prints a summary: the tasks done in this run, the task that
+   failed (if any) and what is left.
+
+Like `/next-task`, it never works on more than one task at a time.
 
 ## Agents
 
@@ -68,6 +84,15 @@ Two skills are available, defined in `.agents/skills/`:
   `lliuraments.js` (pure logic).
 - `data/lliuraments.json` — the single data file (gitignored).
 - `tests/` — the tests, using `node:test` and `node:assert`.
+- `tasks/` — one Markdown file per task.
+- `PLAN.md` — the implementation plan; its `## Tasks` section tracks the task
+  states.
+- `.agents/` — the harness: `agents/`, `commands/` and `skills/`. The
+  `.opencode` entry at the root is a symlink to `.agents/`.
+- `opencode.json` — project config: `default_agent` is `build`, and `git push`
+  asks for confirmation before running.
+- `package.json` — scripts only (`start`, `test`), zero dependencies,
+  `"type": "module"`.
 
 The application starts with `npm start` and opens at `http://localhost:3000`.
 
