@@ -93,8 +93,28 @@ Two skills are available, defined in `.agents/skills/`:
   asks for confirmation before running.
 - `package.json` — scripts only (`start`, `test`), zero dependencies,
   `"type": "module"`.
+- `cli/` — a standalone command-line program, separate from the web app:
+  Node.js 20 or higher, ES modules, zero dependencies, no web server. It reads
+  `data/lliuraments.json` (read-only) and answers teacher questions through
+  model function calling.
+  - `cli/package.json` — scripts only (`start`), zero dependencies,
+    `"type": "module"`.
+  - `cli/settings.env` — model settings (`OPENAI_BASE_URL`, `OPENAI_API_KEY`,
+    `OPENAI_MODEL`, `TEMPERATURE`, `MAX_TOKENS`); gitignored by the `*.env`
+    rule. `cli/settings.env.example` is the committed template with the same
+    variables and an empty API key.
+  - `cli/src/app.js` — entry point: loads `settings.env`, reads the question
+    from the command line, and runs the function-calling loop.
+  - `cli/src/llm.js` — `callModel(messages)`: POSTs to the OpenAI-compatible
+    endpoint and returns the assistant message.
+  - `cli/src/tools.js` — the local tools (`get_student_by_name`,
+    `get_student_summary`, `get_pending_practices`), the `TOOLS` map and the
+    `TOOL_DEFINITIONS` array.
+  - `cli/README.md` — how to run the CLI.
 
-The application starts with `npm start` and opens at `http://localhost:3000`.
+The web application starts with `npm start` at the repository root and opens at
+`http://localhost:3000`. The CLI is started separately with `cd cli` and
+`npm start -- "question"`.
 
 ## Validation
 
