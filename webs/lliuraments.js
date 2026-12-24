@@ -196,6 +196,95 @@ export function removeStudent(data, id) {
   };
 }
 
+// Validate the body of a practice: body.title must be a non-blank string
+// and body.dueDate a non-blank string in YYYY-MM-DD format.
+// Returns { ok: true, title, dueDate } when valid, { ok: false, error }
+// otherwise.
+export function validatePractice(body) {
+  if (!body || typeof body !== "object") {
+    return { ok: false, error: "title is required" };
+  }
+  const title = body.title;
+  if (typeof title !== "string" || title.trim() === "") {
+    return { ok: false, error: "title is required" };
+  }
+  const dueDate = body.dueDate;
+  if (typeof dueDate !== "string" || dueDate.trim() === "") {
+    return { ok: false, error: "dueDate is required" };
+  }
+  if (!Number.isFinite(parseDateUTC(dueDate))) {
+    return { ok: false, error: "dueDate must be in YYYY-MM-DD format" };
+  }
+  return { ok: true, title: title.trim(), dueDate: dueDate.trim() };
+}
+
+// Append a practice with the next id. Returns new data; never mutates
+// the input.
+export function addPractice(data, title, dueDate) {
+  const practices = Array.isArray(data.practices) ? data.practices : [];
+  const id = nextId(practices);
+  return {
+    practices: [
+      ...practices.map((practice) => ({ ...practice })),
+      { id, title, dueDate },
+    ],
+    students: Array.isArray(data.students)
+      ? data.students.map((student) => ({ ...student }))
+      : [],
+    deliveries: Array.isArray(data.deliveries)
+      ? data.deliveries.map((delivery) => ({ ...delivery }))
+      : [],
+  };
+}
+
+// Replace the title and dueDate of the practice with the given id. When
+// the id does not exist, the data is returned unchanged. Returns new
+// data; never mutates the input.
+export function updatePractice(data, id, title, dueDate) {
+  const practices = Array.isArray(data.practices) ? data.practices : [];
+  const index = practices.findIndex((practice) => practice.id === id);
+  if (index < 0) {
+    return {
+      practices: practices.map((practice) => ({ ...practice })),
+      students: Array.isArray(data.students)
+        ? data.students.map((student) => ({ ...student }))
+        : [],
+      deliveries: Array.isArray(data.deliveries)
+        ? data.deliveries.map((delivery) => ({ ...delivery }))
+        : [],
+    };
+  }
+  const nextPractices = practices.map((practice) => ({ ...practice }));
+  nextPractices[index] = { ...nextPractices[index], title, dueDate };
+  return {
+    practices: nextPractices,
+    students: Array.isArray(data.students)
+      ? data.students.map((student) => ({ ...student }))
+      : [],
+    deliveries: Array.isArray(data.deliveries)
+      ? data.deliveries.map((delivery) => ({ ...delivery }))
+      : [],
+  };
+}
+
+// Remove the practice with the given id and every delivery whose
+// practiceId is that id. Returns new data; never mutates the input.
+export function removePractice(data, id) {
+  const practices = Array.isArray(data.practices) ? data.practices : [];
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+  return {
+    practices: practices
+      .filter((practice) => practice.id !== id)
+      .map((practice) => ({ ...practice })),
+    students: Array.isArray(data.students)
+      ? data.students.map((student) => ({ ...student }))
+      : [],
+    deliveries: deliveries
+      .filter((delivery) => delivery.practiceId !== id)
+      .map((delivery) => ({ ...delivery })),
+  };
+}
+
 // Max(id) + 1 over the list, or 1 when the list is empty.
 export function nextId(list) {
   let max = 0;

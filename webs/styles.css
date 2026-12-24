@@ -165,6 +165,14 @@ th.col-practice {
   color: var(--color-text-muted);
 }
 
+/* Practice column actions: "Edita" and "Elimina" under the due date */
+
+.col-practice .practice-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
 /* Student name column */
 
 th.row-student {
@@ -341,10 +349,11 @@ button.row-action--danger:hover {
   border-color: #991b1b;
 }
 
-/* Mark/correct delivery dialog and student dialog */
+/* Mark/correct delivery dialog, student dialog and practice dialog */
 
 #delivery-dialog,
-#student-dialog {
+#student-dialog,
+#practice-dialog {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: var(--space-4);
@@ -355,12 +364,14 @@ button.row-action--danger:hover {
 }
 
 #delivery-dialog::backdrop,
-#student-dialog::backdrop {
+#student-dialog::backdrop,
+#practice-dialog::backdrop {
   background-color: rgb(17 24 39 / 0.5);
 }
 
 #delivery-dialog h2,
-#student-dialog h2 {
+#student-dialog h2,
+#practice-dialog h2 {
   margin: 0 0 var(--space-1);
   font-size: 1.25rem;
   font-weight: 600;

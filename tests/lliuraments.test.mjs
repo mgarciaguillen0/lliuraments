@@ -17,6 +17,10 @@ import {
   addStudent,
   updateStudent,
   removeStudent,
+  validatePractice,
+  addPractice,
+  updatePractice,
+  removePractice,
 } from "../webs/lliuraments.js";
 
 test("statusOf: on-time when the delivery is before the due date", () => {
@@ -436,5 +440,179 @@ test("removeStudent: does not mutate the input", () => {
   const snapshot = JSON.parse(JSON.stringify(data));
   removeStudent(data, 1);
   removeStudent(data, 999);
+  assert.deepEqual(data, snapshot);
+});
+
+test("validatePractice: a valid title and dueDate are accepted", () => {
+  const result = validatePractice({
+    title: "Pràctica 1",
+    dueDate: "2026-09-24",
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    title: "Pràctica 1",
+    dueDate: "2026-09-24",
+  });
+});
+
+test("validatePractice: a missing title is rejected", () => {
+  const result = validatePractice({ dueDate: "2026-09-24" });
+  assert.equal(result.ok, false);
+  assert.equal(typeof result.error, "string");
+  assert.ok(result.error.length > 0);
+});
+
+test("validatePractice: a blank title is rejected", () => {
+  assert.equal(validatePractice({ title: "" }).ok, false);
+  assert.equal(validatePractice({ title: "   " }).ok, false);
+  assert.equal(validatePractice({ title: null }).ok, false);
+  assert.equal(validatePractice({ title: 42 }).ok, false);
+  assert.equal(validatePractice(null).ok, false);
+});
+
+test("validatePractice: a missing dueDate is rejected", () => {
+  const result = validatePractice({ title: "Pràctica 1" });
+  assert.equal(result.ok, false);
+  assert.equal(typeof result.error, "string");
+  assert.ok(result.error.length > 0);
+});
+
+test("validatePractice: a blank dueDate is rejected", () => {
+  assert.equal(validatePractice({ title: "P1", dueDate: "" }).ok, false);
+  assert.equal(validatePractice({ title: "P1", dueDate: "   " }).ok, false);
+  assert.equal(validatePractice({ title: "P1", dueDate: null }).ok, false);
+  assert.equal(validatePractice({ title: "P1", dueDate: 42 }).ok, false);
+});
+
+test("validatePractice: a dueDate in the wrong format is rejected", () => {
+  assert.equal(validatePractice({ title: "P1", dueDate: "24/09/2026" }).ok, false);
+  assert.equal(validatePractice({ title: "P1", dueDate: "2026-9-24" }).ok, false);
+  assert.equal(validatePractice({ title: "P1", dueDate: "not a date" }).ok, false);
+  // A valid YYYY-MM-DD date is accepted.
+  const result = validatePractice({ title: "P1", dueDate: "2026-09-24" });
+  assert.equal(result.ok, true);
+});
+
+test("addPractice: appends the practice with the next id", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-09-24" },
+      { id: 3, title: "P3", dueDate: "2026-10-08" },
+    ],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [],
+  };
+  const updated = addPractice(data, "P4", "2026-11-05");
+  assert.equal(updated.practices.length, 3);
+  assert.deepEqual(updated.practices[2], {
+    id: 4,
+    title: "P4",
+    dueDate: "2026-11-05",
+  });
+  assert.deepEqual(updated.students, data.students);
+  assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("addPractice: does not mutate the input", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  addPractice(data, "P2", "2026-10-08");
+  assert.deepEqual(data, snapshot);
+});
+
+test("updatePractice: replaces the title and dueDate of the matching practice", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-09-24" },
+      { id: 2, title: "P2", dueDate: "2026-10-08" },
+    ],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const updated = updatePractice(data, 1, "P1 bis", "2026-09-30");
+  assert.deepEqual(updated.practices[0], {
+    id: 1,
+    title: "P1 bis",
+    dueDate: "2026-09-30",
+  });
+  // The other practice is untouched.
+  assert.deepEqual(updated.practices[1], {
+    id: 2,
+    title: "P2",
+    dueDate: "2026-10-08",
+  });
+  assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("updatePractice: leaves the data unchanged when the id does not exist", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const updated = updatePractice(data, 999, "P2", "2026-10-08");
+  assert.deepEqual(updated.practices, data.practices);
+  assert.deepEqual(updated.students, data.students);
+  assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("updatePractice: does not mutate the input", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [],
+    deliveries: [],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  updatePractice(data, 1, "P1 bis", "2026-09-30");
+  updatePractice(data, 999, "P2", "2026-10-08");
+  assert.deepEqual(data, snapshot);
+});
+
+test("removePractice: removes the practice and its deliveries", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-09-24" },
+      { id: 2, title: "P2", dueDate: "2026-10-08" },
+    ],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+      { studentId: 1, practiceId: 2, date: "2026-10-07" },
+    ],
+  };
+  const updated = removePractice(data, 1);
+  assert.deepEqual(updated.practices, [
+    { id: 2, title: "P2", dueDate: "2026-10-08" },
+  ]);
+  // Every delivery of practice 1 is gone; the one of practice 2 remains.
+  assert.deepEqual(updated.deliveries, [
+    { studentId: 1, practiceId: 2, date: "2026-10-07" },
+  ]);
+  assert.deepEqual(updated.students, data.students);
+});
+
+test("removePractice: does not mutate the input", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-09-24" },
+      { id: 2, title: "P2", dueDate: "2026-10-08" },
+    ],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 1, practiceId: 2, date: "2026-10-07" },
+    ],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  removePractice(data, 1);
+  removePractice(data, 999);
   assert.deepEqual(data, snapshot);
 });

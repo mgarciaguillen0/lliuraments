@@ -25,6 +25,11 @@
         <h2>Estudiants</h2>
         <button type="button" id="add-student" class="button button--primary">Afegeix estudiant</button>
       </section>
+
+      <section class="card" id="practices-section">
+        <h2>Pràctiques</h2>
+        <button type="button" id="add-practice" class="button button--primary">Afegeix pràctica</button>
+      </section>
     </main>
 
     <dialog id="delivery-dialog" aria-labelledby="delivery-dialog-title">
@@ -70,6 +75,29 @@
       <div class="dialog-actions">
         <button type="button" id="student-delete-confirm" class="button button--danger">Eliminar</button>
         <button type="button" id="student-delete-cancel" class="button">Cancel·la</button>
+      </div>
+    </dialog>
+
+    <dialog id="practice-dialog" aria-labelledby="practice-dialog-title">
+      <form id="practice-form">
+        <h2 id="practice-dialog-title">Nova pràctica</h2>
+        <label for="practice-title">Títol</label>
+        <input type="text" id="practice-title" name="title" required>
+        <label for="practice-due-date">Data límit</label>
+        <input type="date" id="practice-due-date" name="dueDate" required>
+        <div class="dialog-actions">
+          <button type="submit" id="practice-save" class="button button--primary">Desa</button>
+          <button type="button" id="practice-cancel" class="button">Cancel·la</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="practice-delete-dialog" aria-labelledby="practice-delete-dialog-title">
+      <h2 id="practice-delete-dialog-title">Eliminar pràctica</h2>
+      <p id="practice-delete-question" class="dialog-context"></p>
+      <div class="dialog-actions">
+        <button type="button" id="practice-delete-confirm" class="button button--danger">Eliminar</button>
+        <button type="button" id="practice-delete-cancel" class="button">Cancel·la</button>
       </div>
     </dialog>
 

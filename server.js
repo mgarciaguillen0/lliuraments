@@ -9,12 +9,16 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  addPractice,
   addStudent,
   removeDelivery,
+  removePractice,
   removeStudent,
+  updatePractice,
   updateStudent,
   upsertDelivery,
   validateDelivery,
+  validatePractice,
   validateStudent,
 } from "./webs/lliuraments.js";
 
@@ -261,6 +265,88 @@ export function createServer(dataFile) {
         const updated = isCollection
           ? addStudent(data, validation.name, validation.group)
           : updateStudent(data, id, validation.name, validation.group);
+        await enqueueWrite(() => writeData(updated));
+        sendJson(res, 200, updated);
+      } catch {
+        sendError(res, 500, "could not save data");
+      }
+      return;
+    }
+
+    // POST /api/practices — add a practice. Body: { "title": "…",
+    // "dueDate": "YYYY-MM-DD" }.
+    // PUT /api/practices/:id — update a practice. Body: { "title": "…",
+    // "dueDate": "YYYY-MM-DD" }.
+    // DELETE /api/practices/:id — remove the practice and every delivery
+    // whose practiceId is that id.
+    if (
+      pathname === "/api/practices" ||
+      /^\/api\/practices\/\d+$/.test(pathname)
+    ) {
+      const isCollection = pathname === "/api/practices";
+      const id = isCollection
+        ? null
+        : Number(pathname.slice("/api/practices/".length));
+
+      if (isCollection && req.method !== "POST") {
+        sendError(res, 404, "not found");
+        return;
+      }
+      if (!isCollection && req.method !== "PUT" && req.method !== "DELETE") {
+        sendError(res, 404, "not found");
+        return;
+      }
+
+      // DELETE: remove the practice and cascade-delete its deliveries.
+      // A practiceId that does not resolve responds 404 and nothing
+      // changes on disk.
+      if (!isCollection && req.method === "DELETE") {
+        try {
+          const data = await readData(dataFile);
+          const exists = data.practices.some((practice) => practice.id === id);
+          if (!exists) {
+            sendError(res, 404, "not found");
+            return;
+          }
+          const updated = removePractice(data, id);
+          await enqueueWrite(() => writeData(updated));
+          sendJson(res, 200, updated);
+        } catch {
+          sendError(res, 500, "could not save data");
+        }
+        return;
+      }
+
+      const rawBody = await readBody(req);
+      if (rawBody === null) {
+        sendError(res, 400, "body too large");
+        return;
+      }
+      let body;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        sendError(res, 400, "invalid JSON body");
+        return;
+      }
+      const validation = validatePractice(body);
+      if (!validation.ok) {
+        sendError(res, 400, validation.error);
+        return;
+      }
+
+      try {
+        const data = await readData(dataFile);
+        if (!isCollection) {
+          const exists = data.practices.some((practice) => practice.id === id);
+          if (!exists) {
+            sendError(res, 404, "not found");
+            return;
+          }
+        }
+        const updated = isCollection
+          ? addPractice(data, validation.title, validation.dueDate)
+          : updatePractice(data, id, validation.title, validation.dueDate);
         await enqueueWrite(() => writeData(updated));
         sendJson(res, 200, updated);
       } catch {

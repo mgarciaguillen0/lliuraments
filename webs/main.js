@@ -2,16 +2,20 @@
 // module, and renders it. Data text is always inserted with textContent.
 
 import {
+  addPractice,
   addStudent,
   buildViewModel,
   daysLeft,
   formatDate,
   parseDateUTC,
   removeDelivery,
+  removePractice,
   removeStudent,
+  updatePractice,
   updateStudent,
   upsertDelivery,
   validateDelivery,
+  validatePractice,
   validateStudent,
 } from "./lliuraments.js";
 
@@ -51,6 +55,24 @@ const studentDeleteConfirmButton = document.getElementById(
 const studentDeleteCancelButton = document.getElementById(
   "student-delete-cancel"
 );
+const addPracticeButton = document.getElementById("add-practice");
+const practiceDialog = document.getElementById("practice-dialog");
+const practiceForm = document.getElementById("practice-form");
+const practiceDialogTitle = document.getElementById("practice-dialog-title");
+const practiceTitleInput = document.getElementById("practice-title");
+const practiceDueDateInput = document.getElementById("practice-due-date");
+const practiceSaveButton = document.getElementById("practice-save");
+const practiceCancelButton = document.getElementById("practice-cancel");
+const practiceDeleteDialog = document.getElementById("practice-delete-dialog");
+const practiceDeleteQuestion = document.getElementById(
+  "practice-delete-question"
+);
+const practiceDeleteConfirmButton = document.getElementById(
+  "practice-delete-confirm"
+);
+const practiceDeleteCancelButton = document.getElementById(
+  "practice-delete-cancel"
+);
 
 // The last snapshot received from the server. The page always repaints
 // from this, never from data written into the code or the HTML.
@@ -65,6 +87,11 @@ let undoCell = null;
 let editingStudent = null;
 // The student being deleted: { id, name }.
 let deletingStudent = null;
+// The practice being edited: null when adding a new one, otherwise the
+// practice object being edited.
+let editingPractice = null;
+// The practice being deleted: { id, title }.
+let deletingPractice = null;
 
 function todayString() {
   const now = new Date();
@@ -368,6 +395,115 @@ async function confirmStudentDelete() {
   }
 }
 
+// Open the practice dialog. When practice is null the dialog adds a new
+// practice ("Nova pràctica"); otherwise it edits the given one
+// ("Edita pràctica") with its title and due date pre-filled.
+function openPracticeDialog(practice) {
+  editingPractice = practice;
+  practiceDialogTitle.textContent = practice
+    ? "Edita pràctica"
+    : "Nova pràctica";
+  practiceTitleInput.value = practice ? practice.title : "";
+  practiceDueDateInput.value = practice ? practice.dueDate : "";
+  practiceDialog.showModal();
+  practiceTitleInput.focus();
+}
+
+// Send the practice to the server. On success the page repaints with the
+// data the server responds with, so the grid gains or renames the column
+// immediately; on failure the grid stays unchanged and a visible message
+// appears.
+async function savePractice() {
+  if (!currentData) return;
+
+  const validation = validatePractice({
+    title: practiceTitleInput.value,
+    dueDate: practiceDueDateInput.value,
+  });
+  if (!validation.ok) {
+    showSaveError("No s'ha pogut desar la pràctica.");
+    return;
+  }
+
+  const previousData = currentData;
+  const body = JSON.stringify({
+    title: validation.title,
+    dueDate: validation.dueDate,
+  });
+
+  practiceSaveButton.disabled = true;
+  try {
+    const response = editingPractice
+      ? await fetch(`./api/practices/${editingPractice.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body,
+        })
+      : await fetch("./api/practices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    // Repaint with the full updated data the server responded with.
+    currentData = await response.json();
+    renderGrid(currentData);
+    hideSaveMessage();
+    practiceDialog.close();
+  } catch {
+    // Keep the grid as it was.
+    currentData = previousData;
+    renderGrid(currentData);
+    showSaveError("No s'ha pogut desar la pràctica.");
+  } finally {
+    practiceSaveButton.disabled = false;
+  }
+}
+
+// Open the delete confirmation dialog for a practice. The question names
+// the practice, for example: "Eliminar Pràctica 1?"
+function openPracticeDeleteDialog(practice) {
+  deletingPractice = { id: practice.id, title: practice.title };
+  practiceDeleteQuestion.textContent = `Eliminar ${practice.title}?`;
+  practiceDeleteDialog.showModal();
+  practiceDeleteConfirmButton.focus();
+}
+
+// Send the deletion to the server. On success the page repaints with the
+// data the server responds with, so the column and that practice's
+// deliveries disappear from the totals immediately; on failure the grid
+// stays unchanged and a visible message appears.
+async function confirmPracticeDelete() {
+  if (!deletingPractice || !currentData) return;
+  const { id } = deletingPractice;
+
+  const previousData = currentData;
+
+  practiceDeleteConfirmButton.disabled = true;
+  try {
+    const response = await fetch(`./api/practices/${id}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    // Repaint with the full updated data the server responded with.
+    currentData = await response.json();
+    renderGrid(currentData);
+    hideSaveMessage();
+    practiceDeleteDialog.close();
+  } catch {
+    // Keep the grid as it was.
+    currentData = previousData;
+    renderGrid(currentData);
+    showSaveError("No s'ha pogut eliminar la pràctica.");
+  } finally {
+    practiceDeleteConfirmButton.disabled = false;
+  }
+}
+
 dialogForm.addEventListener("submit", (event) => {
   event.preventDefault();
   saveDelivery();
@@ -431,6 +567,35 @@ studentDeleteDialog.addEventListener("close", () => {
   deletingStudent = null;
 });
 
+addPracticeButton.addEventListener("click", () => {
+  openPracticeDialog(null);
+});
+
+practiceForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  savePractice();
+});
+
+practiceCancelButton.addEventListener("click", () => {
+  practiceDialog.close();
+});
+
+practiceDialog.addEventListener("close", () => {
+  editingPractice = null;
+});
+
+practiceDeleteConfirmButton.addEventListener("click", () => {
+  confirmPracticeDelete();
+});
+
+practiceDeleteCancelButton.addEventListener("click", () => {
+  practiceDeleteDialog.close();
+});
+
+practiceDeleteDialog.addEventListener("close", () => {
+  deletingPractice = null;
+});
+
 function makePracticeHeader(practice, today) {
   const th = document.createElement("th");
   th.scope = "col";
@@ -458,7 +623,35 @@ function makePracticeHeader(practice, today) {
   }
   meta.textContent = countdown ? `${due} · ${countdown}` : due;
   th.appendChild(meta);
+  th.appendChild(makePracticeActions(practice));
   return th;
+}
+
+// Small text-only actions for a practice column: "Edita" opens the edit
+// dialog, "Elimina" opens the delete confirmation dialog.
+function makePracticeActions(practice) {
+  const actions = document.createElement("span");
+  actions.className = "practice-actions";
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.className = "row-action";
+  editButton.textContent = "Edita";
+  editButton.addEventListener("click", () => {
+    openPracticeDialog(practice);
+  });
+  actions.appendChild(editButton);
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "row-action row-action--danger";
+  deleteButton.textContent = "Elimina";
+  deleteButton.addEventListener("click", () => {
+    openPracticeDeleteDialog(practice);
+  });
+  actions.appendChild(deleteButton);
+
+  return actions;
 }
 
 // Small text-only actions for a student row: "Edita" opens the edit
