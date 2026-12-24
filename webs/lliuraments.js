@@ -95,6 +95,26 @@ export function upsertDelivery(data, studentId, practiceId, date) {
   };
 }
 
+// Remove the delivery for the pair (studentId, practiceId).
+// Returns new data; never mutates the input.
+export function removeDelivery(data, studentId, practiceId) {
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+  const nextDeliveries = deliveries
+    .filter(
+      (delivery) =>
+        !(
+          delivery.studentId === studentId &&
+          delivery.practiceId === practiceId
+        )
+    )
+    .map((delivery) => ({ ...delivery }));
+  return {
+    practices: Array.isArray(data.practices) ? [...data.practices] : [],
+    students: Array.isArray(data.students) ? [...data.students] : [],
+    deliveries: nextDeliveries,
+  };
+}
+
 // Max(id) + 1 over the list, or 1 when the list is empty.
 export function nextId(list) {
   let max = 0;

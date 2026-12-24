@@ -12,6 +12,7 @@ import {
   formatDate,
   validateDelivery,
   upsertDelivery,
+  removeDelivery,
 } from "../webs/lliuraments.js";
 
 test("statusOf: on-time when the delivery is before the due date", () => {
@@ -238,5 +239,49 @@ test("upsertDelivery: does not mutate the input", () => {
   const snapshot = JSON.parse(JSON.stringify(data));
   upsertDelivery(data, 1, 1, "2026-09-30");
   upsertDelivery(data, 2, 1, "2026-10-01");
+  assert.deepEqual(data, snapshot);
+});
+
+test("removeDelivery: removes the delivery for the pair", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const updated = removeDelivery(data, 1, 1);
+  assert.deepEqual(updated.deliveries, [
+    { studentId: 2, practiceId: 1, date: "2026-09-29" },
+  ]);
+  assert.deepEqual(updated.practices, data.practices);
+  assert.deepEqual(updated.students, data.students);
+});
+
+test("removeDelivery: leaves the data unchanged when the pair does not exist", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-09-23" }],
+  };
+  const updated = removeDelivery(data, 2, 2);
+  assert.deepEqual(updated.deliveries, data.deliveries);
+  assert.deepEqual(updated.practices, data.practices);
+  assert.deepEqual(updated.students, data.students);
+});
+
+test("removeDelivery: does not mutate the input", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [{ id: 1, name: "Ada", group: "DAM-1" }],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-09-23" },
+      { studentId: 2, practiceId: 1, date: "2026-09-29" },
+    ],
+  };
+  const snapshot = JSON.parse(JSON.stringify(data));
+  removeDelivery(data, 1, 1);
+  removeDelivery(data, 2, 2);
   assert.deepEqual(data, snapshot);
 });

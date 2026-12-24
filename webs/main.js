@@ -6,6 +6,7 @@ import {
   daysLeft,
   formatDate,
   parseDateUTC,
+  removeDelivery,
   upsertDelivery,
   validateDelivery,
 } from "./lliuraments.js";
@@ -25,12 +26,20 @@ const dialogContext = document.getElementById("delivery-dialog-context");
 const dateInput = document.getElementById("delivery-date");
 const saveButton = document.getElementById("delivery-save");
 const cancelButton = document.getElementById("delivery-cancel");
+const undoButton = document.getElementById("delivery-undo");
+const undoDialog = document.getElementById("undo-dialog");
+const undoQuestion = document.getElementById("undo-dialog-question");
+const undoConfirmButton = document.getElementById("undo-confirm");
+const undoCancelButton = document.getElementById("undo-cancel");
 
 // The last snapshot received from the server. The page always repaints
 // from this, never from data written into the code or the HTML.
 let currentData = null;
-// The cell being marked or corrected: { studentId, practiceId }.
+// The cell being marked or corrected:
+// { studentId, practiceId, studentName, practiceTitle }.
 let pendingCell = null;
+// The cell being unmarked: { studentId, practiceId, studentName, practiceTitle }.
+let undoCell = null;
 
 function todayString() {
   const now = new Date();
@@ -81,14 +90,21 @@ function makeCellButton(cell, studentName, practiceTitle) {
 
 // Open the mark/correct dialog for one cell. The title depends on the
 // current state: "Marcar lliurament" when pending, "Corregir lliurament"
-// when the cell already has a date.
+// when the cell already has a date. A filled cell also offers the
+// "Desmarcar" action, which opens the undo confirmation dialog.
 function openDialog(cell, studentName, practiceTitle) {
-  pendingCell = { studentId: cell.studentId, practiceId: cell.practiceId };
+  pendingCell = {
+    studentId: cell.studentId,
+    practiceId: cell.practiceId,
+    studentName,
+    practiceTitle,
+  };
   dialogTitle.textContent = cell.date
     ? "Corregir lliurament"
     : "Marcar lliurament";
   dialogContext.textContent = `${studentName} — ${practiceTitle}`;
   dateInput.value = cell.date ?? todayString();
+  undoButton.hidden = !cell.date;
   dialog.showModal();
   dateInput.focus();
 }
@@ -101,8 +117,8 @@ function focusCell(studentId, practiceId) {
   if (button) button.focus();
 }
 
-function showSaveError() {
-  saveMessage.textContent = "No s'ha pogut desar el lliurament.";
+function showSaveError(message) {
+  saveMessage.textContent = message;
   saveMessage.hidden = false;
 }
 
@@ -120,7 +136,7 @@ async function saveDelivery() {
 
   const validation = validateDelivery({ date: dateInput.value });
   if (!validation.ok) {
-    showSaveError();
+    showSaveError("No s'ha pogut desar el lliurament.");
     return;
   }
 
@@ -157,9 +173,63 @@ async function saveDelivery() {
     // Roll the cell back to the previous snapshot.
     currentData = previousData;
     renderGrid(currentData);
-    showSaveError();
+    showSaveError("No s'ha pogut desar el lliurament.");
   } finally {
     saveButton.disabled = false;
+    focusCell(studentId, practiceId);
+  }
+}
+
+// Open the undo confirmation dialog for a filled cell. The question
+// names the student and the practice, for example:
+// "Desmarcar el lliurament d'Ada Lovelace a la Pràctica 1?"
+function openUndoDialog(cell, studentName, practiceTitle) {
+  undoCell = {
+    studentId: cell.studentId,
+    practiceId: cell.practiceId,
+    studentName,
+    practiceTitle,
+  };
+  undoQuestion.textContent = `Desmarcar el lliurament de ${studentName} a ${practiceTitle}?`;
+  undoDialog.showModal();
+  undoConfirmButton.focus();
+}
+
+// Send the undo to the server. On success the page repaints with the
+// data the server responds with and the cell returns to Pendent; on
+// failure the cell keeps its previous state and a visible message
+// appears.
+async function confirmUndo() {
+  if (!undoCell || !currentData) return;
+  const { studentId, practiceId } = undoCell;
+
+  const previousData = currentData;
+  // Optimistic repaint: the cell returns to pending at once.
+  currentData = removeDelivery(currentData, studentId, practiceId);
+  renderGrid(currentData);
+  hideSaveMessage();
+
+  undoConfirmButton.disabled = true;
+  try {
+    const response = await fetch(
+      `./api/deliveries/${studentId}/${practiceId}`,
+      { method: "DELETE" }
+    );
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    // Repaint with the full updated data the server responded with.
+    currentData = await response.json();
+    renderGrid(currentData);
+    hideSaveMessage();
+    undoDialog.close();
+  } catch {
+    // Keep the cell as it was.
+    currentData = previousData;
+    renderGrid(currentData);
+    showSaveError("No s'ha pogut desmarcar el lliurament.");
+  } finally {
+    undoConfirmButton.disabled = false;
     focusCell(studentId, practiceId);
   }
 }
@@ -175,6 +245,27 @@ cancelButton.addEventListener("click", () => {
 
 dialog.addEventListener("close", () => {
   pendingCell = null;
+});
+
+// The mark/correct dialog offers "Desmarcar" only for filled cells;
+// clicking it closes that dialog and opens the confirmation one.
+undoButton.addEventListener("click", () => {
+  if (!pendingCell) return;
+  const { studentId, practiceId, studentName, practiceTitle } = pendingCell;
+  dialog.close();
+  openUndoDialog({ studentId, practiceId }, studentName, practiceTitle);
+});
+
+undoConfirmButton.addEventListener("click", () => {
+  confirmUndo();
+});
+
+undoCancelButton.addEventListener("click", () => {
+  undoDialog.close();
+});
+
+undoDialog.addEventListener("close", () => {
+  undoCell = null;
 });
 
 function makePracticeHeader(practice, today) {

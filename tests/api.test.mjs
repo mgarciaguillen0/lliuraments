@@ -268,3 +268,64 @@ test("PUT /api/deliveries responds 404 when the practiceId does not exist", asyn
     assert.equal(after, before);
   });
 });
+
+test("DELETE /api/deliveries removes the delivery and responds 200 with the full updated data", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    // The fixture has the delivery (1, 1): this undoes it.
+    const response = await fetch(`${baseUrl}/api/deliveries/1/1`, {
+      method: "DELETE",
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.ok(Array.isArray(data.practices));
+    assert.ok(Array.isArray(data.students));
+    assert.deepEqual(data.deliveries, []);
+    // The change is on disk.
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.deliveries, data.deliveries);
+  });
+});
+
+test("DELETE /api/deliveries responds 404 when the studentId does not exist and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+    const response = await fetch(`${baseUrl}/api/deliveries/999/1`, {
+      method: "DELETE",
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not found" });
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
+
+test("DELETE /api/deliveries responds 404 when the practiceId does not exist and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const before = await fs.readFile(tempData, "utf8");
+    const response = await fetch(`${baseUrl}/api/deliveries/1/999`, {
+      method: "DELETE",
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not found" });
+    const after = await fs.readFile(tempData, "utf8");
+    assert.equal(after, before);
+  });
+});
+
+test("DELETE /api/deliveries responds 404 on an already-deleted delivery and changes nothing", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const first = await fetch(`${baseUrl}/api/deliveries/1/1`, {
+      method: "DELETE",
+    });
+    assert.equal(first.status, 200);
+    const afterFirst = await fs.readFile(tempData, "utf8");
+
+    const second = await fetch(`${baseUrl}/api/deliveries/1/1`, {
+      method: "DELETE",
+    });
+    assert.equal(second.status, 404);
+    assert.deepEqual(await second.json(), { error: "not found" });
+    const afterSecond = await fs.readFile(tempData, "utf8");
+    assert.equal(afterSecond, afterFirst);
+  });
+});

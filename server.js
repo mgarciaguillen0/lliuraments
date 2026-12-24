@@ -8,7 +8,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { upsertDelivery, validateDelivery } from "./webs/lliuraments.js";
+import {
+  removeDelivery,
+  upsertDelivery,
+  validateDelivery,
+} from "./webs/lliuraments.js";
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "webs");
 const MAX_BODY_BYTES = 100 * 1024; // 100 kB
@@ -183,8 +187,9 @@ export function createServer(dataFile) {
 
     // PUT /api/deliveries/:studentId/:practiceId — mark a delivery and
     // correct its date. Body: { "date": "YYYY-MM-DD" }.
+    // DELETE /api/deliveries/:studentId/:practiceId — undo a delivery.
     if (pathname.startsWith("/api/deliveries/")) {
-      if (req.method !== "PUT") {
+      if (req.method !== "PUT" && req.method !== "DELETE") {
         sendError(res, 404, "not found");
         return;
       }
@@ -199,6 +204,32 @@ export function createServer(dataFile) {
       }
       const studentId = Number(segments[0]);
       const practiceId = Number(segments[1]);
+
+      // DELETE: remove the delivery for the pair. A studentId or
+      // practiceId that does not resolve, or a delivery that does not
+      // exist, responds 404 and nothing changes on disk.
+      if (req.method === "DELETE") {
+        try {
+          const data = await readData(dataFile);
+          const student = data.students.find((s) => s.id === studentId);
+          const practice = data.practices.find((p) => p.id === practiceId);
+          const exists = data.deliveries.some(
+            (delivery) =>
+              delivery.studentId === studentId &&
+              delivery.practiceId === practiceId
+          );
+          if (!student || !practice || !exists) {
+            sendError(res, 404, "not found");
+            return;
+          }
+          const updated = removeDelivery(data, studentId, practiceId);
+          await enqueueWrite(() => writeData(updated));
+          sendJson(res, 200, updated);
+        } catch {
+          sendError(res, 500, "could not save data");
+        }
+        return;
+      }
 
       const rawBody = await readBody(req);
       if (rawBody === null) {

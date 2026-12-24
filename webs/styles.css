@@ -290,6 +290,19 @@ button.cell-button:focus-visible {
   border-color: #1e40af;
 }
 
+/* Destructive actions (undo a delivery) are distinguished from the rest */
+
+.button--danger {
+  background-color: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.button--danger:hover {
+  background-color: #991b1b;
+  border-color: #991b1b;
+}
+
 /* Mark/correct delivery dialog */
 
 #delivery-dialog {

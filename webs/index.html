@@ -31,8 +31,18 @@
         <div class="dialog-actions">
           <button type="submit" id="delivery-save" class="button button--primary">Desa</button>
           <button type="button" id="delivery-cancel" class="button">Cancel·la</button>
+          <button type="button" id="delivery-undo" class="button button--danger" hidden>Desmarcar</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="undo-dialog" aria-labelledby="undo-dialog-title">
+      <h2 id="undo-dialog-title">Desmarcar lliurament</h2>
+      <p id="undo-dialog-question" class="dialog-context"></p>
+      <div class="dialog-actions">
+        <button type="button" id="undo-confirm" class="button button--danger">Desmarcar</button>
+        <button type="button" id="undo-cancel" class="button">Cancel·la</button>
+      </div>
     </dialog>
 
     <footer class="page-footer">
