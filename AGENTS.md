@@ -84,10 +84,12 @@ Two skills are available, defined in `.agents/skills/`:
   `lliuraments.js` (pure logic).
 - `data/lliuraments.json` — the single data file (gitignored).
 - `tests/` — the tests, using `node:test` and `node:assert`.
+- `docs/` — documentation assets: `docs/captures/lliuraments.png` is a
+  screenshot of the web app.
 - `tasks/` — one Markdown file per task.
 - `PLAN.md` — the implementation plan; its `## Tasks` section tracks the task
   states.
-- `.agents/` — the harness: `agents/`, `commands/` and `skills/`. The
+- `.agents/` — the harness: `agents/`, `commands/`, `skills/` and `mcp/`. The
   `.opencode` entry at the root is a symlink to `.agents/`.
 - `opencode.json` — project config: `default_agent` is `build`, and `git push`
   asks for confirmation before running.
@@ -144,7 +146,7 @@ Responses to the user are written in the user's language.
 
 ## MCPs
 
-- Google Drive and Google Sheets MCPs: configured globally; act on my Google
+- Google Drive, Sheets, Docs and Slides MCPs: configured globally; act on my Google
   account with OAuth (drive scope). Creating files is allowed; every other Drive
   tool asks me first; sharing is denied.
 - Gmail MCP: configured globally (gmail.modify scope). Every Gmail tool asks me

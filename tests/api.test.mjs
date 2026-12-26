@@ -346,6 +346,29 @@ test("POST /api/students adds a student with the next id and responds 200 with t
     assert.ok(added);
     assert.equal(added.id, 3);
     assert.equal(added.group, "DAM-2");
+    assert.equal(added.observations, "");
+    // The change is on disk.
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.students, data.students);
+  });
+});
+
+test("POST /api/students stores the observations when given", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const response = await fetch(`${baseUrl}/api/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Grace Hopper",
+        group: "DAM-2",
+        observations: "Needs extra support",
+      }),
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    const added = data.students.find((s) => s.name === "Grace Hopper");
+    assert.ok(added);
+    assert.equal(added.observations, "Needs extra support");
     // The change is on disk.
     const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
     assert.deepEqual(onDisk.students, data.students);
@@ -364,6 +387,7 @@ test("POST /api/students accepts a body without a group", async () => {
     const added = data.students.find((s) => s.name === "Grace Hopper");
     assert.ok(added);
     assert.equal(added.group, "");
+    assert.equal(added.observations, "");
   });
 });
 
@@ -376,6 +400,8 @@ test("POST /api/students responds 400 on invalid bodies and changes nothing", as
       JSON.stringify({ name: "" }), // blank name
       JSON.stringify({ name: "   " }), // blank name with spaces
       JSON.stringify({ name: "Ada", group: "a".repeat(41) }), // group too long
+      JSON.stringify({ name: "Ada", observations: "a".repeat(201) }), // observations too long
+      JSON.stringify({ name: "Ada", observations: 42 }), // observations not a string
       "{ not json", // malformed JSON
     ];
     for (const body of cases) {
@@ -410,9 +436,32 @@ test("PUT /api/students/:id updates the student and responds 200 with the full u
     assert.ok(updated);
     assert.equal(updated.name, "Ada Lovelace");
     assert.equal(updated.group, "DAM-2");
+    assert.equal(updated.observations, "");
     // The other student is untouched.
     const other = data.students.find((s) => s.id === 2);
     assert.deepEqual(other, { id: 2, name: "Alan Turing", group: "DAM-1" });
+    // The change is on disk.
+    const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
+    assert.deepEqual(onDisk.students, data.students);
+  });
+});
+
+test("PUT /api/students/:id updates the observations", async () => {
+  await withFixtureServer(async (baseUrl, tempData) => {
+    const response = await fetch(`${baseUrl}/api/students/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Ada Lovelace",
+        group: "DAM-1",
+        observations: "Excellent course work",
+      }),
+    });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    const updated = data.students.find((s) => s.id === 1);
+    assert.ok(updated);
+    assert.equal(updated.observations, "Excellent course work");
     // The change is on disk.
     const onDisk = JSON.parse(await fs.readFile(tempData, "utf8"));
     assert.deepEqual(onDisk.students, data.students);
@@ -427,6 +476,8 @@ test("PUT /api/students/:id responds 400 on invalid bodies and changes nothing",
       JSON.stringify({}), // missing name
       JSON.stringify({ name: "   " }), // blank name
       JSON.stringify({ name: "Ada", group: "a".repeat(41) }), // group too long
+      JSON.stringify({ name: "Ada", observations: "a".repeat(201) }), // observations too long
+      JSON.stringify({ name: "Ada", observations: 42 }), // observations not a string
       "{ not json", // malformed JSON
     ];
     for (const body of cases) {

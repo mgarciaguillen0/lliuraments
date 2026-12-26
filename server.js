@@ -193,8 +193,10 @@ export function createServer(dataFile) {
       return;
     }
 
-    // POST /api/students — add a student. Body: { "name": "…", "group": "…" }.
-    // PUT /api/students/:id — update a student. Body: { "name": "…", "group": "…" }.
+    // POST /api/students — add a student. Body: { "name": "…", "group": "…",
+    // "observations": "…" }.
+    // PUT /api/students/:id — update a student. Body: { "name": "…",
+    // "group": "…", "observations": "…" }.
     // DELETE /api/students/:id — remove the student and every delivery
     // whose studentId is that id.
     if (
@@ -263,8 +265,14 @@ export function createServer(dataFile) {
           }
         }
         const updated = isCollection
-          ? addStudent(data, validation.name, validation.group)
-          : updateStudent(data, id, validation.name, validation.group);
+          ? addStudent(data, validation.name, validation.group, validation.observations)
+          : updateStudent(
+              data,
+              id,
+              validation.name,
+              validation.group,
+              validation.observations
+            );
         await enqueueWrite(() => writeData(updated));
         sendJson(res, 200, updated);
       } catch {

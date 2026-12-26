@@ -32,7 +32,7 @@ not from the current working directory, so it works no matter which folder
 starts the server. The structure of the file is not changed:
 
 - `practices`: `{ id, title, dueDate }`
-- `students`: `{ id, name, group }`
+- `students`: `{ id, name, group, observations }`
 - `deliveries`: `{ studentId, practiceId, date }`
 
 ## Run

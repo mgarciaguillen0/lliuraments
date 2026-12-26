@@ -115,10 +115,12 @@ export function removeDelivery(data, studentId, practiceId) {
   };
 }
 
-// Validate the body of a student: body.name must be a non-blank string
-// and body.group must be absent or a string no longer than 40 characters.
-// Returns { ok: true, name, group } when valid (group is "" when absent),
-// { ok: false, error } otherwise.
+// Validate the body of a student: body.name must be a non-blank string,
+// body.group must be absent or a string no longer than 40 characters,
+// and body.observations must be absent or a string no longer than 200
+// characters. Returns { ok: true, name, group, observations } when valid
+// (group and observations are "" when absent), { ok: false, error }
+// otherwise.
 export function validateStudent(body) {
   if (!body || typeof body !== "object") {
     return { ok: false, error: "name is required" };
@@ -128,36 +130,52 @@ export function validateStudent(body) {
     return { ok: false, error: "name is required" };
   }
   const group = body.group;
-  if (group === undefined || group === null) {
-    return { ok: true, name: name.trim(), group: "" };
+  if (group !== undefined && group !== null) {
+    if (typeof group !== "string") {
+      return { ok: false, error: "group must be a string" };
+    }
+    if (group.length > 40) {
+      return { ok: false, error: "group must be at most 40 characters" };
+    }
   }
-  if (typeof group !== "string") {
-    return { ok: false, error: "group must be a string" };
+  const observations = body.observations;
+  if (observations !== undefined && observations !== null) {
+    if (typeof observations !== "string") {
+      return { ok: false, error: "observations must be a string" };
+    }
+    if (observations.length > 200) {
+      return { ok: false, error: "observations must be at most 200 characters" };
+    }
   }
-  if (group.length > 40) {
-    return { ok: false, error: "group must be at most 40 characters" };
-  }
-  return { ok: true, name: name.trim(), group };
+  return {
+    ok: true,
+    name: name.trim(),
+    group: group ?? "",
+    observations: (observations ?? "").trim(),
+  };
 }
 
 // Append a student with the next id. Returns new data; never mutates
 // the input.
-export function addStudent(data, name, group) {
+export function addStudent(data, name, group, observations = "") {
   const students = Array.isArray(data.students) ? data.students : [];
   const id = nextId(students);
   return {
     practices: Array.isArray(data.practices) ? [...data.practices] : [],
-    students: [...students.map((student) => ({ ...student })), { id, name, group }],
+    students: [
+      ...students.map((student) => ({ ...student })),
+      { id, name, group, observations },
+    ],
     deliveries: Array.isArray(data.deliveries)
       ? data.deliveries.map((delivery) => ({ ...delivery }))
       : [],
   };
 }
 
-// Replace the name and group of the student with the given id. When the
-// id does not exist, the data is returned unchanged. Returns new data;
-// never mutates the input.
-export function updateStudent(data, id, name, group) {
+// Replace the name, group and observations of the student with the given
+// id. When the id does not exist, the data is returned unchanged. Returns
+// new data; never mutates the input.
+export function updateStudent(data, id, name, group, observations = "") {
   const students = Array.isArray(data.students) ? data.students : [];
   const index = students.findIndex((student) => student.id === id);
   if (index < 0) {
@@ -170,7 +188,7 @@ export function updateStudent(data, id, name, group) {
     };
   }
   const nextStudents = students.map((student) => ({ ...student }));
-  nextStudents[index] = { ...nextStudents[index], name, group };
+  nextStudents[index] = { ...nextStudents[index], name, group, observations };
   return {
     practices: Array.isArray(data.practices) ? [...data.practices] : [],
     students: nextStudents,
@@ -400,6 +418,7 @@ export function buildViewModel(data) {
       id: student.id,
       name: student.name,
       group: student.group,
+      observations: student.observations ?? "",
       cells,
       totals: { onTime, late, pending },
     };

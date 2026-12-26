@@ -48,6 +48,9 @@ const studentForm = document.getElementById("student-form");
 const studentDialogTitle = document.getElementById("student-dialog-title");
 const studentNameInput = document.getElementById("student-name");
 const studentGroupInput = document.getElementById("student-group");
+const studentObservationsInput = document.getElementById(
+  "student-observations"
+);
 const studentSaveButton = document.getElementById("student-save");
 const studentCancelButton = document.getElementById("student-cancel");
 const studentDeleteDialog = document.getElementById("student-delete-dialog");
@@ -338,7 +341,7 @@ async function confirmUndo() {
 
 // Open the student dialog. When student is null the dialog adds a new
 // student ("Nou estudiant"); otherwise it edits the given one
-// ("Edita estudiant") with its name and group pre-filled.
+// ("Edita estudiant") with its name, group and observations pre-filled.
 function openStudentDialog(student) {
   editingStudent = student;
   studentDialogTitle.textContent = student
@@ -346,6 +349,7 @@ function openStudentDialog(student) {
     : "Nou estudiant";
   studentNameInput.value = student ? student.name : "";
   studentGroupInput.value = student ? student.group ?? "" : "";
+  studentObservationsInput.value = student ? student.observations ?? "" : "";
   studentDialog.showModal();
   studentNameInput.focus();
 }
@@ -360,6 +364,7 @@ async function saveStudent() {
   const validation = validateStudent({
     name: studentNameInput.value,
     group: studentGroupInput.value,
+    observations: studentObservationsInput.value,
   });
   if (!validation.ok) {
     showSaveError("No s'ha pogut desar l'estudiant.");
@@ -370,6 +375,7 @@ async function saveStudent() {
   const body = JSON.stringify({
     name: validation.name,
     group: validation.group,
+    observations: validation.observations,
   });
 
   studentSaveButton.disabled = true;
@@ -822,6 +828,12 @@ function makeTable(model, today) {
     headRow.appendChild(th);
   }
 
+  const observationsHeader = document.createElement("th");
+  observationsHeader.scope = "col";
+  observationsHeader.className = "col-observations";
+  observationsHeader.textContent = "Observacions";
+  headRow.appendChild(observationsHeader);
+
   thead.appendChild(headRow);
   table.appendChild(thead);
 
@@ -858,6 +870,18 @@ function makeTable(model, today) {
       td.textContent = String(value);
       tr.appendChild(td);
     }
+
+    const observations = document.createElement("td");
+    observations.className = "col-observations";
+    observations.dataset.label = "Observacions";
+    if (row.observations) {
+      const text = document.createElement("span");
+      text.className = "observations-text";
+      text.textContent = row.observations;
+      observations.appendChild(text);
+      observations.title = row.observations;
+    }
+    tr.appendChild(observations);
 
     tbody.appendChild(tr);
   }
@@ -904,6 +928,11 @@ function makeTable(model, today) {
     td.textContent = String(value);
     footRow.appendChild(td);
   }
+
+  // The observations column has no total.
+  const footObservations = document.createElement("td");
+  footObservations.className = "col-observations";
+  footRow.appendChild(footObservations);
 
   tfoot.appendChild(footRow);
   table.appendChild(tfoot);
@@ -962,6 +991,18 @@ function makeStudentCard(row, columns) {
     `Lliurades a temps: ${row.totals.onTime} · ` +
     `Tardes: ${row.totals.late} · Pendents: ${row.totals.pending}`;
   card.appendChild(totals);
+
+  // Observations, when the student has any.
+  if (row.observations) {
+    const observations = document.createElement("p");
+    observations.className = "student-card-observations";
+    const label = document.createElement("span");
+    label.className = "student-card-observations-label";
+    label.textContent = "Observacions: ";
+    observations.appendChild(label);
+    observations.appendChild(document.createTextNode(row.observations));
+    card.appendChild(observations);
+  }
 
   return card;
 }

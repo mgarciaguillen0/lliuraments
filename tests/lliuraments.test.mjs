@@ -162,6 +162,20 @@ test("buildViewModel: rates and totals over a mixed grid", () => {
   assert.equal(model.columns[1].rate, 50);
 });
 
+test("buildViewModel: rows carry the observations, defaulting to an empty string", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-09-24" }],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1", observations: "Very good" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [],
+  };
+  const model = buildViewModel(data);
+  assert.equal(model.rows[0].observations, "Very good");
+  assert.equal(model.rows[1].observations, "");
+});
+
 test("parseDateUTC: parses YYYY-MM-DD as UTC midnight", () => {
   assert.equal(parseDateUTC("2026-09-24"), Date.UTC(2026, 8, 24));
   assert.ok(Number.isNaN(parseDateUTC("24/09/2026")));
@@ -303,12 +317,18 @@ test("validateStudent: a valid name and group are accepted", () => {
     ok: true,
     name: "Ada Lovelace",
     group: "DAM-1",
+    observations: "",
   });
 });
 
 test("validateStudent: an absent group becomes an empty string", () => {
   const result = validateStudent({ name: "Ada Lovelace" });
-  assert.deepEqual(result, { ok: true, name: "Ada Lovelace", group: "" });
+  assert.deepEqual(result, {
+    ok: true,
+    name: "Ada Lovelace",
+    group: "",
+    observations: "",
+  });
 });
 
 test("validateStudent: a missing name is rejected", () => {
@@ -330,7 +350,45 @@ test("validateStudent: a group longer than 40 characters is rejected", () => {
   assert.equal(validateStudent({ name: "Ada", group: "a".repeat(41) }).ok, false);
   // Exactly 40 characters is accepted.
   const result = validateStudent({ name: "Ada", group: "a".repeat(40) });
-  assert.deepEqual(result, { ok: true, name: "Ada", group: "a".repeat(40) });
+  assert.deepEqual(result, {
+    ok: true,
+    name: "Ada",
+    group: "a".repeat(40),
+    observations: "",
+  });
+});
+
+test("validateStudent: observations are accepted, trimmed and defaulted", () => {
+  const result = validateStudent({
+    name: "Ada Lovelace",
+    group: "DAM-1",
+    observations: "  Very good progress  ",
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    name: "Ada Lovelace",
+    group: "DAM-1",
+    observations: "Very good progress",
+  });
+  // Absent or null observations become an empty string.
+  assert.equal(validateStudent({ name: "Ada" }).observations, "");
+  assert.equal(validateStudent({ name: "Ada", observations: null }).observations, "");
+});
+
+test("validateStudent: observations longer than 200 characters are rejected", () => {
+  assert.equal(
+    validateStudent({ name: "Ada", observations: "a".repeat(201) }).ok,
+    false
+  );
+  // Exactly 200 characters is accepted.
+  const result = validateStudent({ name: "Ada", observations: "a".repeat(200) });
+  assert.equal(result.ok, true);
+  assert.equal(result.observations, "a".repeat(200));
+});
+
+test("validateStudent: non-string observations are rejected", () => {
+  assert.equal(validateStudent({ name: "Ada", observations: 42 }).ok, false);
+  assert.equal(validateStudent({ name: "Ada", observations: {} }).ok, false);
 });
 
 test("addStudent: appends the student with the next id", () => {
@@ -348,9 +406,25 @@ test("addStudent: appends the student with the next id", () => {
     id: 4,
     name: "Grace Hopper",
     group: "DAM-2",
+    observations: "",
   });
   assert.deepEqual(updated.practices, data.practices);
   assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("addStudent: stores the observations when given", () => {
+  const data = {
+    practices: [],
+    students: [],
+    deliveries: [],
+  };
+  const updated = addStudent(data, "Grace Hopper", "DAM-2", "Needs support");
+  assert.deepEqual(updated.students[0], {
+    id: 1,
+    name: "Grace Hopper",
+    group: "DAM-2",
+    observations: "Needs support",
+  });
 });
 
 test("addStudent: does not mutate the input", () => {
@@ -378,10 +452,31 @@ test("updateStudent: replaces the name and group of the matching student", () =>
     id: 1,
     name: "Ada Lovelace",
     group: "DAM-2",
+    observations: "",
   });
   // The other student is untouched.
   assert.deepEqual(updated.students[1], { id: 2, name: "Alan", group: "DAM-1" });
   assert.deepEqual(updated.deliveries, data.deliveries);
+});
+
+test("updateStudent: replaces the observations of the matching student", () => {
+  const data = {
+    practices: [],
+    students: [
+      { id: 1, name: "Ada", group: "DAM-1", observations: "Old note" },
+      { id: 2, name: "Alan", group: "DAM-1" },
+    ],
+    deliveries: [],
+  };
+  const updated = updateStudent(data, 1, "Ada", "DAM-1", "New note");
+  assert.deepEqual(updated.students[0], {
+    id: 1,
+    name: "Ada",
+    group: "DAM-1",
+    observations: "New note",
+  });
+  // The other student is untouched.
+  assert.deepEqual(updated.students[1], { id: 2, name: "Alan", group: "DAM-1" });
 });
 
 test("updateStudent: leaves the data unchanged when the id does not exist", () => {
