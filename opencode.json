@@ -12,6 +12,17 @@
     "deliveries": {
       "type": "local",
       "command": ["node", ".agents/mcp/deliveries/server.js"]
+    },
+    "local-rag": {
+      "type": "local",
+      "command": ["npx", "-y", "mcp-local-rag"],
+      "environment": {
+        "BASE_DIR": "D:\\Adela\\Curs de programació amb agents IA\\lliuraments\\documents",
+        "DB_PATH": "D:\\Adela\\Curs de programació amb agents IA\\lliuraments\\.rag\\lancedb",
+        "CACHE_DIR": "D:\\Adela\\Curs de programació amb agents IA\\lliuraments\\.rag\\models",
+        "MODEL_NAME": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+        "RAG_DTYPE": "q8"
+      }
     }
   }
 }
