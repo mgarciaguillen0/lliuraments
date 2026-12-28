@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-28T08:17:02.151Z",
+  "results": [
+    {
+      "model": "active-model",
+      "where": "course server",
+      "tokensPerSecond": 57.3,
+      "runs": [
+        55.7,
+        58.8,
+        57.3
+      ],
+      "correct": 3,
+      "total": 3,
+      "error": ""
+    },
+    {
+      "model": "deepseek-flash",
+      "where": "course server",
+      "tokensPerSecond": 77.4,
+      "runs": [
+        73.4,
+        79.7,
+        77.4
+      ],
+      "correct": 3,
+      "total": 3,
+      "error": ""
+    }
+  ]
+}
